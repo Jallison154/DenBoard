@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useLive } from "./useLive";
+import { takeStill, useLive, useOccasional } from "./useLive";
 import type { CameraShow } from "@/lib/types";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
@@ -53,11 +53,20 @@ function useStills(entity: string, every: number, on: boolean, small = false) {
 }
 
 /** A camera large over the dashboard. */
-export function CameraView({ show, on, close }: { show: CameraShow; /** false while it fades out */ on: boolean; close: () => void }) {
+export function CameraView({ show, on, close, onLive }: { show: CameraShow; /** false while it fades out */ on: boolean; close: () => void; onLive: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const status = useLive(video, show.entity, true);
   const live = status === "live";
-  const { src, failed } = useStills(show.entity, 700, !live);
+  const { src, failed } = useStills(show.entity, 700, !live && !show.still);
+
+  useEffect(() => {
+    if (!live) return;
+    onLive();
+    if (!show.still) return;
+    // It's awake anyway: refresh the picture in the row
+    const t = setTimeout(() => video.current && void takeStill(video.current, show.entity), 3000);
+    return () => clearTimeout(t);
+  }, [live, onLive, show.entity, show.still]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && close();
@@ -99,15 +108,38 @@ function CameraTile({ entity, name, on }: { entity: string; name: string; on: bo
   );
 }
 
+function agoText(ms: number) {
+  const min = Math.floor(ms / 60_000);
+  return min < 1 ? "just now" : min < 60 ? `${min} min ago` : `${Math.floor(min / 60)} hr ago`;
+}
+
+/** A picture taken now and then, so a battery camera can sleep. */
+function PictureTile({ entity, name, on }: { entity: string; name: string; on: boolean }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const { src, age, taking } = useOccasional(video, entity, on);
+  return (
+    <figure>
+      {src && <img key={src} src={src} alt="" />}
+      {/* Takes the picture, out of sight */}
+      <video ref={video} className="warming" muted playsInline />
+      <figcaption>
+        {name}
+        <span>{src ? agoText(age) : taking ? "connecting" : "no picture yet"}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
 /** The cameras, side by side or stacked. Off while one is shown large, so the TV plays one video. */
-export function CameraRow({ cameras, stacked, on }: { cameras: { entity: string; name: string }[]; stacked?: boolean; on: boolean }) {
+export function CameraRow({ cameras, stacked, on }: { cameras: { entity: string; name: string; still?: boolean }[]; stacked?: boolean; on: boolean }) {
   if (!cameras.length) return null;
   const shown = cameras.slice(0, 4);
   return (
     <section className="cam-row" style={stacked ? undefined : { gridTemplateColumns: `repeat(${Math.max(3, shown.length)}, minmax(0, 1fr))` }}>
-      {shown.map((c) => (
-        <CameraTile key={c.entity} entity={c.entity} name={c.name} on={on} />
-      ))}
+      {shown.map((c) => {
+        const Tile = c.still ? PictureTile : CameraTile;
+        return <Tile key={c.entity} entity={c.entity} name={c.name} on={on} />;
+      })}
     </section>
   );
 }

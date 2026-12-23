@@ -31,8 +31,9 @@ export function toAdminConfig(c: DenBoardConfig): AdminConfig {
         guestVisible: !!t.guestVisible
       })),
       hideMediaPlayers: c.homeAssistant.hideMediaPlayers,
-      cameras: c.homeAssistant.cameras.map((x) => ({ entity: x.entity, name: x.name, trigger: x.trigger ?? "", guestVisible: !!x.guestVisible })),
-      cameraSeconds: c.homeAssistant.cameraSeconds
+      cameras: c.homeAssistant.cameras.map((x) => ({ entity: x.entity, name: x.name, trigger: x.trigger ?? "", ring: x.ring ?? "", still: !!x.still, guestVisible: !!x.guestVisible })),
+      cameraSeconds: c.homeAssistant.cameraSeconds,
+      ringSeconds: c.homeAssistant.ringSeconds
     },
     display: c.display,
     background: c.background,
@@ -142,9 +143,10 @@ export function mergeAdminConfig(input: AdminConfig, current: DenBoardConfig): D
       cameras: list(ha.cameras).map((x) => {
         const id = entity(x.entity, "A camera");
         if (!id.startsWith("camera.")) fail(`${id} isn't a camera. Pick one that starts with "camera.".`);
-        return { entity: id, name: text(x.name, `The name for ${id}`), trigger: x.trigger ? entity(x.trigger, `The pop-up sensor for ${id}`) : "", guestVisible: !!x.guestVisible };
+        return { entity: id, name: text(x.name, `The name for ${id}`), trigger: x.trigger ? entity(x.trigger, `The motion sensor for ${id}`) : "", ring: x.ring ? entity(x.ring, `The doorbell button for ${id}`) : "", still: !!x.still, guestVisible: !!x.guestVisible };
       }),
-      cameraSeconds: number(ha.cameraSeconds, "Seconds a camera stays up", 5, 600)
+      cameraSeconds: number(ha.cameraSeconds, "Seconds up after motion", 5, 600),
+      ringSeconds: number(ha.ringSeconds ?? current.homeAssistant.ringSeconds, "Seconds up after a ring", 5, 600)
     },
     display: {
       clock24h: !!d.clock24h,

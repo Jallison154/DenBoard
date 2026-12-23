@@ -501,7 +501,7 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
       </Panel>
       <Panel id="cameras" tab={tab}>
       <Group title="Cameras">
-        <p className="a-hint">Pick cameras that are already in Home Assistant. Up to four show along the bottom of the portrait view and down the right side of the landscape view. Add a doorbell or motion sensor to make one pop up large on every screen.</p>
+        <p className="a-hint">Pick cameras that are already in Home Assistant. Up to four show along the bottom of the portrait view and down the right side of the landscape view. Add a motion sensor or doorbell button to make one pop up large on every screen.</p>
         {c.homeAssistant.cameras.map((x, i) => (
           <div className="a-item" key={i}>
             <div className="a-row">
@@ -510,15 +510,22 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
               <Remove what={x.name || "camera"} onClick={() => ha({ cameras: without(c.homeAssistant.cameras, i) })} />
             </div>
             <div className="a-row">
-              <Entity value={x.trigger} set={(v) => ha({ cameras: at(c.homeAssistant.cameras, i, { trigger: v }) })} placeholder="Pops up when this sensor goes off (optional)" />
+              <Entity value={x.trigger} set={(v) => ha({ cameras: at(c.homeAssistant.cameras, i, { trigger: v }) })} placeholder="Motion sensor (optional)" />
+              <Entity value={x.ring} set={(v) => ha({ cameras: at(c.homeAssistant.cameras, i, { ring: v }) })} placeholder="Doorbell button (optional)" />
             </div>
+            <Check label="Picture every half hour, live only when shown large (saves battery)" on={x.still} set={(v) => ha({ cameras: at(c.homeAssistant.cameras, i, { still: v }) })} />
           </div>
         ))}
-        <Add label="Add a camera" onClick={() => ha({ cameras: [...c.homeAssistant.cameras, { entity: "", name: "", trigger: "", guestVisible: false }] })} />
-        {c.homeAssistant.cameras.some((x) => x.trigger) && (
-          <Field label="Seconds a pop-up stays on screen">
-            <Num value={c.homeAssistant.cameraSeconds} min={5} max={600} set={(v) => ha({ cameraSeconds: v })} />
-          </Field>
+        <Add label="Add a camera" onClick={() => ha({ cameras: [...c.homeAssistant.cameras, { entity: "", name: "", trigger: "", ring: "", still: false, guestVisible: false }] })} />
+        {c.homeAssistant.cameras.some((x) => x.trigger || x.ring) && (
+          <div className="a-cols">
+            <Field label="Seconds on screen after motion">
+              <Num value={c.homeAssistant.cameraSeconds} min={5} max={600} set={(v) => ha({ cameraSeconds: v })} />
+            </Field>
+            <Field label="Seconds on screen after a ring">
+              <Num value={c.homeAssistant.ringSeconds} min={5} max={600} set={(v) => ha({ ringSeconds: v })} />
+            </Field>
+          </div>
         )}
       </Group>
       </Panel>

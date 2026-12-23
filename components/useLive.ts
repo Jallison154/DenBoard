@@ -122,6 +122,86 @@ async function play(video: HTMLVideoElement, entity: string, stop: AbortControll
   }
 }
 
+/** Saves what the video shows right now for every screen to use. */
+export async function takeStill(video: HTMLVideoElement, entity: string) {
+  if (!video.videoWidth) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.min(1280, video.videoWidth);
+  canvas.height = Math.round((canvas.width * video.videoHeight) / video.videoWidth);
+  const draw = canvas.getContext("2d")!;
+  draw.drawImage(video, 0, 0, canvas.width, canvas.height);
+  // Some TVs won't let a page read its video and hand back pure black
+  const px = draw.getImageData(0, 0, canvas.width, canvas.height).data;
+  let seen = false;
+  for (let i = 0; i < px.length && !seen; i += 4 * 97) seen = px[i] + px[i + 1] + px[i + 2] > 24;
+  if (!seen) return;
+  const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", 0.82));
+  if (blob) await fetch(`${basePath}/api/ha/still?entity=${entity}`, { method: "PUT", body: blob }).catch(() => {});
+}
+
+/** The shared picture of a camera that isn't played live, taking a new one when the server asks. */
+export function useOccasional(video: RefObject<HTMLVideoElement | null>, entity: string, on: boolean) {
+  const [src, setSrc] = useState("");
+  const [age, setAge] = useState(0);
+  const [taking, setTaking] = useState(false);
+
+  useEffect(() => {
+    if (!on) return;
+    let gone = false;
+    let url = "";
+    let have = "";
+    let timer: ReturnType<typeof setTimeout>;
+    let shot: AbortController | null = null;
+
+    const look = async () => {
+      let again = 60_000;
+      try {
+        const res = await fetch(`${basePath}/api/ha/still?entity=${entity}&have=${have}`, { cache: "no-store" });
+        if (!res.ok) throw new Error();
+        const picture = res.status === 200 ? await res.blob() : null;
+        if (gone) return;
+        setAge(Number(res.headers.get("x-age")) || 0);
+        if (picture) {
+          const old = url;
+          url = URL.createObjectURL(picture);
+          have = res.headers.get("x-at") ?? "";
+          setSrc(url);
+          if (old) setTimeout(() => URL.revokeObjectURL(old), 1000);
+        }
+        const el = video.current;
+        if (res.headers.get("x-take") && el) {
+          shot = new AbortController();
+          const stop = shot;
+          setTaking(true);
+          let once = false;
+          await play(el, entity, stop, () => {
+            if (once) return;
+            once = true;
+            // A moment for the picture to sharpen and brighten
+            setTimeout(() => void takeStill(el, entity).finally(() => stop.abort()), 3000);
+          }).catch(() => {});
+          if (gone) return;
+          setTaking(false);
+          if (once) again = 0;
+        }
+      } catch {
+        /* tries again in a minute */
+      }
+      if (!gone) timer = setTimeout(look, again);
+    };
+    void look();
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+      shot?.abort();
+      setTaking(false);
+      if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+  }, [video, entity, on]);
+
+  return { src, age, taking };
+}
+
 /** Reports when the picture starts moving, and gives up when it freezes. */
 function watchFrames(video: HTMLVideoElement, stop: AbortController, live: () => void, patience: number) {
   let last = -1;

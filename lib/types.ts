@@ -99,7 +99,8 @@ export type HouseConfigPublic = {
   mediaPlayers: string[] | "auto";
   hideMediaPlayers: string[];
   guestModeEntity: string;
-  cameras: { entity: string; name: string; guestVisible: boolean }[];
+  /** still: an occasional picture in the row; live only when shown large */
+  cameras: { entity: string; name: string; guestVisible: boolean; still: boolean }[];
 };
 
 export type HaSlice = {
@@ -171,7 +172,7 @@ export type StreamMessage =
   | { type: "identify"; id: string; name: string }
   | { type: "reload" };
 
-export type CameraShow = { entity: string; name: string; seconds: number; guestVisible: boolean; /** set off by a sensor, not by hand */ auto: boolean };
+export type CameraShow = { entity: string; name: string; /** counted from when the picture is moving */ seconds: number; guestVisible: boolean; still: boolean; /** set off by a sensor, not by hand */ auto: boolean };
 
 export type ScreenSetup = {
   name: string;
@@ -198,8 +199,9 @@ export type AdminConfig = {
     people: { entity: string; name: string; vehicle: boolean }[];
     tiles: { entity: string; name: string; kind: HouseTileKind; alertAfterMinutes: number; guestVisible: boolean }[];
     hideMediaPlayers: string[];
-    cameras: { entity: string; name: string; trigger: string; guestVisible: boolean }[];
+    cameras: { entity: string; name: string; trigger: string; ring: string; still: boolean; guestVisible: boolean }[];
     cameraSeconds: number;
+    ringSeconds: number;
   };
   display: {
     clock24h: boolean;

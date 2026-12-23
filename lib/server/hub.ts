@@ -86,18 +86,19 @@ class Hub {
   showCamera(id: string, entity: string | null) {
     const c = entity ? this.camera(entity) : null;
     if (entity && !c) return false;
-    this.emit({ type: "camera", id, data: c ? { entity: c.entity, name: c.name, seconds: 300, guestVisible: !!c.guestVisible, auto: false } : null });
+    this.emit({ type: "camera", id, data: c ? { entity: c.entity, name: c.name, seconds: 300, guestVisible: !!c.guestVisible, still: !!c.still, auto: false } : null });
     return true;
   }
 
   private cameraTriggers(prev: HaEntity, next: HaEntity) {
-    const gone = (s: string) => s === "unavailable" || s === "unknown";
-    if (gone(prev.state) || gone(next.state)) return;
-    // Doorbells are often event.* entities, whose state is the time of the last press
-    if (next.state !== "on" && !next.id.startsWith("event.")) return;
-    const { cameras, cameraSeconds } = this.config().homeAssistant;
-    const c = cameras.find((x) => x.trigger === next.id);
-    if (c) this.emit({ type: "camera", data: { entity: c.entity, name: c.name, seconds: cameraSeconds, guestVisible: !!c.guestVisible, auto: true } });
+    if (/^(event|button|input_button)\./.test(next.id)) {
+      // The state is the time of the last press. An old one is just the device coming back online.
+      if (!(Math.abs(Date.now() - Date.parse(next.state)) < 60_000)) return;
+    } else if (next.state !== "on" || prev.state === "unavailable" || prev.state === "unknown") return;
+    const { cameras, cameraSeconds, ringSeconds } = this.config().homeAssistant;
+    const rung = cameras.find((x) => x.ring === next.id);
+    const c = rung ?? cameras.find((x) => x.trigger === next.id);
+    if (c) this.emit({ type: "camera", data: { entity: c.entity, name: c.name, seconds: rung ? ringSeconds : cameraSeconds, guestVisible: !!c.guestVisible, still: !!c.still, auto: true } });
   }
 
   private every(ms: number, fn: () => Promise<void> | void) {

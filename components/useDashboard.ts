@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useReducer, useState } from "react";
+import { useCallback, useEffect, useReducer, useState } from "react";
 import { BUILD } from "@/lib/build";
 import { leavePage } from "./Fade";
 import type { CameraShow, ScreenSetup, Snapshot, StreamMessage } from "@/lib/types";
@@ -63,6 +63,10 @@ function screenId(): string {
   return id;
 }
 
+/** Extra time for a camera to start before its time on screen runs out */
+const START_MS = 15_000;
+type Showing = CameraShow & { until: number; live: boolean };
+
 /**
  * Live dashboard state over Server-Sent Events. EventSource reconnects on its own and the
  * server re-sends a full snapshot on every (re)connect, so screens self-heal after restarts.
@@ -73,14 +77,15 @@ export function useDashboard(address: string) {
   const [id] = useState(screenId);
   const [setup, setSetup] = useState<ScreenSetup | null>(null);
   const [nameTag, setNameTag] = useState("");
-  const [camera, setCamera] = useState<CameraShow | null>(null);
+  const [camera, setCamera] = useState<Showing | null>(null);
 
-  // A new object arrives with every trigger, so repeat motion keeps the picture up longer
   useEffect(() => {
     if (!camera) return;
-    const t = setTimeout(() => setCamera(null), camera.seconds * 1000);
+    const t = setTimeout(() => setCamera(null), camera.until - Date.now());
     return () => clearTimeout(t);
   }, [camera]);
+  // The time on screen counts from when there is something to see
+  const cameraLive = useCallback(() => setCamera((now) => (now && !now.live ? { ...now, live: true, until: Date.now() + now.seconds * 1000 } : now)), []);
 
   useEffect(() => {
     let es: EventSource | null = null;
@@ -116,7 +121,16 @@ export function useDashboard(address: string) {
         if (msg.type === "screen") return setSetup(msg.data);
         if (msg.type === "camera") {
           // A sensor never replaces a camera someone put up by hand
-          return setCamera((now) => (msg.data?.auto && now && !now.auto ? now : msg.data));
+          const show = msg.data;
+          return setCamera((now) => {
+            if (!show) return null;
+            if (show.auto && now && !now.auto) return now;
+            const same = now?.entity === show.entity ? now : null;
+            const live = !!same?.live;
+            const until = Date.now() + show.seconds * 1000 + (live ? 0 : START_MS);
+            // More motion keeps it up longer; a ring never cuts it short
+            return { ...show, live, seconds: same && !live ? Math.max(same.seconds, show.seconds) : show.seconds, until: same ? Math.max(same.until, until) : until };
+          });
         }
         if (msg.type === "identify") {
           setNameTag(msg.name);
@@ -154,7 +168,7 @@ export function useDashboard(address: string) {
     };
   }, [id, address]);
 
-  return { state, online, id, setup, nameTag, camera, setCamera };
+  return { state, online, id, setup, nameTag, camera, setCamera, cameraLive };
 }
 
 /** Re-render on an interval (clock = 1s, everything else = 30s). */

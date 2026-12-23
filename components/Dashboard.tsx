@@ -56,7 +56,7 @@ export function Dashboard({ layout }: { layout: Layout }) {
 }
 
 function DashboardInner({ layout: address }: { layout: Layout }) {
-  const { state, online, id, setup, nameTag, camera, setCamera } = useDashboard(address);
+  const { state, online, id, setup, nameTag, camera, setCamera, cameraLive } = useDashboard(address);
   // A view picked for this screen in settings wins over the address it has open
   const layout = setup?.view ?? address;
   const { guest: autoGuest, haGuest } = useGuestMode(state);
@@ -110,7 +110,7 @@ function DashboardInner({ layout: address }: { layout: Layout }) {
         {state?.config.demo && <div className="demo-badge">Demo data</div>}
       </Stage>
       <ViewMenu layout={layout} guest={guest} haGuest={haGuest} screen={id} managed={!!setup && (setup.view !== null || setup.guest !== "auto")} />
-      {cam.value && cam.key && <CameraView key={cam.key} show={cam.value} on={cam.on} close={closeCamera} />}
+      {cam.value && cam.key && <CameraView key={cam.key} show={cam.value} on={cam.on} close={closeCamera} onLive={cameraLive} />}
       {tag.key && <div className={`name-tag swap ${tag.on ? "" : "off"}`}>{tag.value}</div>}
     </div>
   );

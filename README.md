@@ -69,7 +69,8 @@ Its entity, `input_boolean.denboard_guest_mode`, switches every screen set to fo
 Add your cameras to Home Assistant (a Generic Camera with the
 camera's or Scrypted's RTSP address as the stream source), then pick them under Settings → Home Assistant → Cameras. Up to four show along
 the bottom of the portrait view and down the right side of the landscape view. "Show" puts one on a TV for five
-minutes; a doorbell or motion sensor can pop one up on its own. TVs play live video
+minutes; a motion sensor or doorbell button can pop one up on its own, each for its own number of seconds. Battery cameras can show
+a picture every half hour in the row and go live only when shown large. TVs play live video
 (H.264; H.265 only where the TV supports it) and fall back to snapshots when they can't. Cameras that Home Assistant only offers over WebRTC (such as Wyze) work too. With no login, anyone on your network can view the cameras you add.
 
 ## Setup
