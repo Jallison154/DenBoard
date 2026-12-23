@@ -23,7 +23,8 @@ export async function GET() {
         backgroundTheme: background?.theme ?? null,
         backgroundError: background?.error ?? null
       },
-      entities: hub.catalog()
+      entities: hub.catalog(),
+      cameras: hub.snapshot.config.house.cameras
     } satisfies AdminState,
     { headers: noStore }
   );

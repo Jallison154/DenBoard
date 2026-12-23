@@ -1,11 +1,16 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** @type {import('next').NextConfig} */
 // Served under a subpath (e.g. /denboard)? Set NEXT_PUBLIC_BASE_PATH=/denboard at build time.
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH?.trim().replace(/\/+$/, "") || undefined;
 
+// Stamps each build, so TVs can tell when a new version is deployed. Kept in the environment
+// because Next loads this file again in its worker processes, which must agree.
+process.env.DENBOARD_BUILD ||= String(Date.now());
+
+/** @type {import('next').NextConfig} */
 const nextConfig = {
+  env: { DENBOARD_BUILD: process.env.DENBOARD_BUILD },
   ...(basePath && { basePath }),
   output: "standalone",
   turbopack: { root: path.dirname(fileURLToPath(import.meta.url)) },

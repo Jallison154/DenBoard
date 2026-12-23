@@ -94,6 +94,9 @@ export function demoEntities(): HaEntity[] {
       app_name: "Spotify",
       media_content_type: "music"
     }),
+    e("camera.front_yard", "idle", "Front Yard", 1000),
+    e("camera.driveway", "idle", "Driveway", 1000),
+    e("camera.backyard", "idle", "Backyard", 1000),
     e("input_boolean.denboard_guest_mode", "off", "Guest mode", 1000)
   ];
 }
@@ -104,6 +107,7 @@ export function demoHouseConfig(config: DenBoardConfig): DenBoardConfig {
     ...config,
     homeAssistant: {
       ...config.homeAssistant,
+      cameras: config.homeAssistant.cameras.length ? config.homeAssistant.cameras : [{ entity: "camera.front_yard", name: "Front Yard" }, { entity: "camera.driveway", name: "Driveway" }, { entity: "camera.backyard", name: "Backyard" }],
       people: [
         { entity: "person.alex", name: "Alex" },
         { entity: "person.jamie", name: "Jamie" },

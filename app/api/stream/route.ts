@@ -1,4 +1,5 @@
 import { getHub } from "@/lib/server/hub";
+import { BUILD } from "@/lib/build";
 import { isScreenId } from "@/lib/server/screens";
 import type { StreamMessage } from "@/lib/types";
 
@@ -18,6 +19,7 @@ export async function GET(req: Request) {
       const send = (msg: StreamMessage) => {
         controller.enqueue(enc.encode(`data: ${JSON.stringify(msg)}\n\n`));
       };
+      send({ type: "beat", build: BUILD });
       let left = () => {};
       if (isScreenId(id)) {
         left = hub.screens.opened(id, q.get("size") ?? "", q.get("view") ?? "");
@@ -25,10 +27,10 @@ export async function GET(req: Request) {
       }
       send({ type: "snapshot", data: hub.snapshot });
       const unsub = hub.subscribe((msg) => {
-        if (!("id" in msg) || msg.id === id) send(msg);
+        if (!("id" in msg) || msg.id === undefined || msg.id === id) send(msg);
       });
-      // Comment heartbeat keeps proxies (Caddy/Nginx/Cloudflare) from idling the stream out
-      const beat = setInterval(() => controller.enqueue(enc.encode(`: hb\n\n`)), 20000);
+      // Keeps proxies (Caddy/Nginx/Cloudflare) from idling the stream out, and lets screens notice a dead link
+      const beat = setInterval(() => send({ type: "beat", build: BUILD }), 20000);
       cleanup = () => {
         cleanup = () => {}; // abort and cancel can both fire
         left();

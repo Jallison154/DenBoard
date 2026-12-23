@@ -29,7 +29,9 @@ export function toAdminConfig(c: DenBoardConfig): AdminConfig {
         alertAfterMinutes: t.alertAfterMinutes ?? (t.kind === "lock" ? 10 : 0),
         guestVisible: !!t.guestVisible
       })),
-      hideMediaPlayers: c.homeAssistant.hideMediaPlayers
+      hideMediaPlayers: c.homeAssistant.hideMediaPlayers,
+      cameras: c.homeAssistant.cameras.map((x) => ({ entity: x.entity, name: x.name, trigger: x.trigger ?? "", guestVisible: !!x.guestVisible })),
+      cameraSeconds: c.homeAssistant.cameraSeconds
     },
     display: c.display,
     background: c.background
@@ -121,7 +123,13 @@ export function mergeAdminConfig(input: AdminConfig, current: DenBoardConfig): D
           guestVisible: !!t.guestVisible
         };
       }),
-      hideMediaPlayers: list(ha.hideMediaPlayers).map((m) => entity(m, "Hidden media player"))
+      hideMediaPlayers: list(ha.hideMediaPlayers).map((m) => entity(m, "Hidden media player")),
+      cameras: list(ha.cameras).map((x) => {
+        const id = entity(x.entity, "A camera");
+        if (!id.startsWith("camera.")) fail(`${id} isn't a camera. Pick one that starts with "camera.".`);
+        return { entity: id, name: text(x.name, `The name for ${id}`), trigger: x.trigger ? entity(x.trigger, `The pop-up sensor for ${id}`) : "", guestVisible: !!x.guestVisible };
+      }),
+      cameraSeconds: number(ha.cameraSeconds, "Seconds a camera stays up", 5, 600)
     },
     display: {
       clock24h: !!d.clock24h,

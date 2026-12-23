@@ -21,7 +21,7 @@ as small dots. Everything is readable from 6–10 ft.
 - **Calendar without clutter.** "Coming up" lists the next few days that have events, with
   full titles, next to a month view that shows only dates and colored dots.
 - **Always-on care.** Night dimming, a slow pixel-shift against burn-in, auto-reconnect,
-  and a nightly self-reload.
+  a nightly self-reload, and an automatic reload when a new version is deployed.
 - **Fixed canvas.** Layouts are designed on 1080×1920 / 1920×1080 / 1024×600 and scaled
   to fit, so a 4K TV looks exactly like the preview.
 
@@ -61,6 +61,14 @@ your keywords, starting with "mountains". Photos match and dim with the light ou
 
 Create a Toggle helper named "DenBoard guest mode" (Settings → Devices & services → Helpers).
 Its entity, `input_boolean.denboard_guest_mode`, switches every screen set to follow it.
+
+### Cameras
+
+Add your cameras to Home Assistant (for Scrypted, a Generic Camera with its RTSP Rebroadcast
+URL), then pick them under Settings → Home Assistant → Cameras. Up to four show along
+the bottom of the portrait view and down the right side of the landscape view. "Show" puts one on a TV for five
+minutes; a doorbell or motion sensor can pop one up on its own. TVs get a new picture about once
+a second. With no login, anyone on your network can view the cameras you add.
 
 ## Setup
 

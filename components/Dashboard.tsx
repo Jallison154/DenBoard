@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { DateTime } from "luxon";
 import { useDashboard, useGuestMode, useNow } from "./useDashboard";
 import { Stage } from "./Stage";
 import { Sky } from "./Sky";
 import { Backdrop } from "./Backdrop";
 import { WeatherFx } from "./WeatherFx";
+import { CameraRow, CameraView } from "./CameraView";
 import { ViewMenu } from "./ViewMenu";
 import {
   AttentionBar,
@@ -52,12 +53,14 @@ export function Dashboard({ layout }: { layout: Layout }) {
 }
 
 function DashboardInner({ layout: address }: { layout: Layout }) {
-  const { state, online, id, setup, nameTag } = useDashboard(address);
+  const { state, online, id, setup, nameTag, camera, setCamera } = useDashboard(address);
   // A view picked for this screen in settings wins over the address it has open
   const layout = setup?.view ?? address;
   const { guest: autoGuest, haGuest } = useGuestMode(state);
   const guest = setup?.guest === "on" ? true : setup?.guest === "off" ? false : autoGuest;
   const [photo, setPhoto] = useState(false);
+  const closeCamera = useCallback(() => setCamera(null), [setCamera]);
+  const cameraOk = camera && (!guest || camera.guestVisible) && (!camera.auto || setup?.popups !== false);
   const tick = useNow(1000);
   const tz = state?.config.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const now = DateTime.fromMillis(tick, { zone: tz });
@@ -89,6 +92,7 @@ function DashboardInner({ layout: address }: { layout: Layout }) {
         {state?.config.demo && <div className="demo-badge">Demo data</div>}
       </Stage>
       <ViewMenu layout={layout} guest={guest} haGuest={haGuest} screen={id} managed={!!setup && (setup.view !== null || setup.guest !== "auto")} />
+      {cameraOk && <CameraView show={camera} close={closeCamera} />}
       {nameTag && <div className="name-tag">{nameTag}</div>}
     </div>
   );
@@ -100,6 +104,11 @@ function visibleEvents(state: Snapshot, guest: boolean) {
   const events = state.calendar?.events ?? [];
   // Guest screens only show calendars flagged guestVisible
   return guest ? events.filter((e) => state.config.guestCalendars.includes(e.calendar)) : events;
+}
+
+function visibleCameras(state: Snapshot, guest: boolean) {
+  const all = state.config.house.cameras;
+  return guest ? all.filter((x) => x.guestVisible) : all;
 }
 
 /* ───────────── Portrait 1080×1920 — the den's 43" vertical TV ───────────── */
@@ -166,15 +175,16 @@ function Portrait({ state, now, minuteNow, guest }: ViewProps) {
         <TodayList events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} maxRows={4} guest={guest} guestWelcome={c.guestWelcome} previewTomorrow={guest} />
       </section>
 
-      <CalendarSection state={state} events={events} now={minuteNow} guest={guest} />
-
       <section className="sec">
         <Forecast state={state} />
       </section>
 
+      <CalendarSection state={state} events={events} now={minuteNow} guest={guest} />
+
       <footer className="sec foot">
         <HouseFooter state={state} guest={guest} avatar={54} />
         {state.fun && <FunCard items={state.fun.items} rotateSeconds={c.funRotateSeconds} />}
+        <CameraRow cameras={visibleCameras(state, guest)} />
       </footer>
     </div>
   );
@@ -187,21 +197,23 @@ function Landscape({ state, now, minuteNow, guest }: ViewProps) {
   const events = visibleEvents(state, guest);
   const attention = attentionItems(state, minuteNow, guest);
 
+  const cameras = visibleCameras(state, guest);
+
   return (
-    <div className="layout landscape">
+    <div className={`layout landscape ${cameras.length ? "with-cams" : ""}`}>
       <div className="l-left">
-        <Clock now={now} h24={c.clock24h} size={176} />
+        <Clock now={now} h24={c.clock24h} size={cameras.length ? 150 : 176} />
         <WeatherNow weather={state.weather} animate={c.weatherMotion} size={88} />
         <section className="sec">
-          <Forecast state={state} days={5} radar={false} />
+          <Forecast state={state} days={cameras.length ? 4 : 5} radar={false} />
         </section>
         {guest && !events.length && <div className="welcome">{c.guestWelcome}</div>}
         <section className="sec" hidden={guest && !events.length}>
           <h2 className="label">Today</h2>
-          <TodayList events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} maxRows={3} guest={guest} guestWelcome={c.guestWelcome} previewTomorrow={guest} scale={0.85} />
+          <TodayList events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} maxRows={3} guest={guest} guestWelcome={c.guestWelcome} previewTomorrow={guest} scale={cameras.length ? 0.72 : 0.85} />
         </section>
         {radarVisible(state) && state.radar ? (
-          <Radar radar={state.radar} lat={c.lat} lon={c.lon} width={560} height={130} />
+          <Radar radar={state.radar} lat={c.lat} lon={c.lon} width={cameras.length ? 440 : 560} height={130} />
         ) : (
           state.fun && (
             <section className="sec">
@@ -217,6 +229,7 @@ function Landscape({ state, now, minuteNow, guest }: ViewProps) {
           <HouseFooter state={state} guest={guest} avatar={48} media={false} />
         </footer>
       </div>
+      <CameraRow cameras={cameras} stacked />
     </div>
   );
 }

@@ -8,7 +8,7 @@ const FILE = path.join(path.dirname(CONFIG_PATH), "screens.json");
 const VIEWS = ["portrait", "landscape", "nest"];
 const GUEST = ["auto", "on", "off"];
 export const isScreenId = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9]{8,32}$/.test(v);
-export const AUTO: ScreenSetup = { name: "", view: null, guest: "auto" };
+export const AUTO: ScreenSetup = { name: "", view: null, guest: "auto", popups: true };
 
 type Live = { count: number; size: string; view: string };
 
@@ -69,6 +69,7 @@ function clean(s: any): ScreenSetup {
   return {
     name: typeof s?.name === "string" ? s.name.trim().slice(0, 40) : "",
     view: VIEWS.includes(s?.view) ? s.view : null,
-    guest: GUEST.includes(s?.guest) ? s.guest : "auto"
+    guest: GUEST.includes(s?.guest) ? s.guest : "auto",
+    popups: s?.popups !== false
   };
 }

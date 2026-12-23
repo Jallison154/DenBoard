@@ -99,6 +99,7 @@ export type HouseConfigPublic = {
   mediaPlayers: string[] | "auto";
   hideMediaPlayers: string[];
   guestModeEntity: string;
+  cameras: { entity: string; name: string; guestVisible: boolean }[];
 };
 
 export type HaSlice = {
@@ -150,6 +151,8 @@ export type Snapshot = {
 
 export type StreamMessage =
   | { type: "snapshot"; data: Snapshot }
+  /** Sent on connect and every 20s: still here, and running this version */
+  | { type: "beat"; build: string }
   | { type: "calendar"; data: CalendarSlice }
   | { type: "weather"; data: WeatherSlice }
   | { type: "radar"; data: RadarSlice | null }
@@ -158,8 +161,12 @@ export type StreamMessage =
   | { type: "ha"; data: { connected: boolean; changed: HaEntity[] } }
   /** Sent only to the screen it names */
   | { type: "screen"; id: string; data: ScreenSetup }
+  /** Show a camera (null = put it away). With an id it is for that screen only. */
+  | { type: "camera"; id?: string; data: CameraShow | null }
   | { type: "identify"; id: string; name: string }
   | { type: "reload" };
+
+export type CameraShow = { entity: string; name: string; seconds: number; guestVisible: boolean; /** set off by a sensor, not by hand */ auto: boolean };
 
 export type ScreenSetup = {
   name: string;
@@ -167,6 +174,8 @@ export type ScreenSetup = {
   view: "portrait" | "landscape" | "nest" | null;
   /** auto = follow the Home Assistant toggle */
   guest: "auto" | "on" | "off";
+  /** Let cameras pop up by themselves here */
+  popups: boolean;
 };
 
 export type ScreenInfo = ScreenSetup & { id: string; online: boolean; size: string; address: ScreenSetup["view"] };
@@ -184,6 +193,8 @@ export type AdminConfig = {
     people: { entity: string; name: string }[];
     tiles: { entity: string; name: string; kind: HouseTileKind; alertAfterMinutes: number; guestVisible: boolean }[];
     hideMediaPlayers: string[];
+    cameras: { entity: string; name: string; trigger: string; guestVisible: boolean }[];
+    cameraSeconds: number;
   };
   display: {
     clock24h: boolean;
@@ -221,4 +232,6 @@ export type AdminState = {
     backgroundError: string | null;
   };
   entities: { id: string; name: string }[];
+  /** Saved cameras, ready to show */
+  cameras: { entity: string; name: string }[];
 };

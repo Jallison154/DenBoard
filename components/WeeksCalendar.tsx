@@ -12,7 +12,7 @@ const INSET = 20; // cell padding + event stripe, left and right together
 const MIN_ROW = 96;
 const MAX_AIR = 14;
 /** Text sizes to try, biggest first. 1px is about 0.02in on the 43" TV. */
-const SIZES = [23, 22, 21, 20, 19, 18];
+const SIZES = [20, 19, 18, 17];
 /** Narrowest and widest a day column may get, as a share of the row (even would be 0.143) */
 const MIN_COL = 0.112;
 const MAX_COL = 0.2;
@@ -150,18 +150,28 @@ export function WeeksCalendar({ events, now, tz, h24, weekStartsOn, weeks = 3 }:
     if (!box.h) return { cols: EVEN, size: SIZES[0], view: [] as View, fits: true };
 
     // Busy days earn width from quiet ones, a sliver at a time, while it makes the calendar shorter.
-    // Shrunken words count against a layout too, so long words get room to stay full size.
-    const probe = 21;
-    const cost = (v: View) => height(v) + v.reduce((n, x) => n + x.cells.reduce((m, c) => m + c.chips.reduce((k, y) => k + (probe - y.size) * 4, 0), 0), 0);
+    // Shrunken words and bars count heavily against a layout, so long ones get room to stay whole.
+    const probe = 19;
+    const cost = (v: View, cols: number[]) => {
+      let n = height(v);
+      for (const { cells, bars } of v) {
+        for (const c of cells) for (const chip of c.chips) n += (probe - chip.size) * 12;
+        for (const b of bars) {
+          const room = cols.slice(b.col, b.col + b.span).reduce((x, y) => x + y, 0) * box.w - 28;
+          n += Math.max(0, (width100(b.e.title, box.family) * probe) / 100 - room) * 2;
+        }
+      }
+      return n;
+    };
     let cols = EVEN;
-    let best = cost(plan(probe, cols));
+    let best = cost(plan(probe, cols), cols);
     for (const step of [0.024, 0.012, 0.012, 0.012, 0.012, 0.006, 0.006, 0.006]) {
       let winner: number[] | null = null;
       for (let to = 0; to < 7; to++) {
         for (let from = 0; from < 7; from++) {
           if (to === from || cols[to] + step > MAX_COL || cols[from] - step < MIN_COL) continue;
           const next = cols.map((c, i) => (i === to ? c + step : i === from ? c - step : c));
-          const n = cost(plan(probe, next));
+          const n = cost(plan(probe, next), next);
           if (n < best - 1) {
             best = n;
             winner = next;

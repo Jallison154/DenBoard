@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useReducer, useState } from "react";
-import type { ScreenSetup, Snapshot, StreamMessage } from "@/lib/types";
+import { BUILD } from "@/lib/build";
+import type { CameraShow, ScreenSetup, Snapshot, StreamMessage } from "@/lib/types";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
@@ -27,6 +28,18 @@ function reducer(state: Snapshot | null, msg: StreamMessage): Snapshot | null {
     default:
       return state;
   }
+}
+
+/** Load the new version, but don't loop if the browser keeps handing back the old page. */
+function updateTo(build: string) {
+  try {
+    const [last, at] = (sessionStorage.getItem("denboard-update") ?? "").split(" ");
+    if (last === build && Date.now() - Number(at) < 10 * 60_000) return;
+    sessionStorage.setItem("denboard-update", `${build} ${Date.now()}`);
+  } catch {
+    return; // can't tell a loop apart, so leave it to the nightly reload
+  }
+  window.location.reload();
 }
 
 /** A lasting id for this TV or browser, so settings can address it. */
@@ -57,11 +70,20 @@ export function useDashboard(address: string) {
   const [id] = useState(screenId);
   const [setup, setSetup] = useState<ScreenSetup | null>(null);
   const [nameTag, setNameTag] = useState("");
+  const [camera, setCamera] = useState<CameraShow | null>(null);
+
+  // A new object arrives with every trigger, so repeat motion keeps the picture up longer
+  useEffect(() => {
+    if (!camera) return;
+    const t = setTimeout(() => setCamera(null), camera.seconds * 1000);
+    return () => clearTimeout(t);
+  }, [camera]);
 
   useEffect(() => {
     let es: EventSource | null = null;
     let lostAt: number | null = null;
     let epoch: number | null = null;
+    let heard = Date.now();
 
     const size = `${window.innerWidth}x${window.innerHeight}`;
     let tagTimer: ReturnType<typeof setTimeout>;
@@ -81,9 +103,18 @@ export function useDashboard(address: string) {
         }
       };
       es.onmessage = (ev) => {
+        heard = Date.now();
         const msg = JSON.parse(ev.data) as StreamMessage;
+        if (msg.type === "beat") {
+          if (msg.build !== BUILD) updateTo(msg.build);
+          return;
+        }
         if (msg.type === "reload") return window.location.reload();
         if (msg.type === "screen") return setSetup(msg.data);
+        if (msg.type === "camera") {
+          // A sensor never replaces a camera someone put up by hand
+          return setCamera((now) => (msg.data?.auto && now && !now.auto ? now : msg.data));
+        }
         if (msg.type === "identify") {
           setNameTag(msg.name);
           clearTimeout(tagTimer);
@@ -102,6 +133,12 @@ export function useDashboard(address: string) {
 
     // Belt and braces for always-on screens: reload if offline for 10 min, and nightly at 3:30
     const watchdog = setInterval(() => {
+      // The server beats every 20s. Silence on an "open" link means it died without telling us.
+      if (es?.readyState === EventSource.OPEN && Date.now() - heard > 65_000) {
+        es.close();
+        heard = Date.now();
+        open();
+      }
       if (lostAt && Date.now() - lostAt > 10 * 60_000) window.location.reload();
       const d = new Date();
       if (d.getHours() === 3 && d.getMinutes() === 30) window.location.reload();
@@ -114,7 +151,7 @@ export function useDashboard(address: string) {
     };
   }, [id, address]);
 
-  return { state, online, id, setup, nameTag };
+  return { state, online, id, setup, nameTag, camera, setCamera };
 }
 
 /** Re-render on an interval (clock = 1s, everything else = 30s). */

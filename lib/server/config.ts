@@ -48,6 +48,9 @@ export type DenBoardConfig = {
     }[];
     mediaPlayers: string[] | "auto";
     hideMediaPlayers: string[];
+    /** trigger: a sensor that pops the camera up when it turns on */
+    cameras: { entity: string; name: string; trigger?: string; guestVisible?: boolean }[];
+    cameraSeconds: number;
   };
   display: {
     clock24h: boolean;
@@ -106,7 +109,9 @@ export function defaultConfig(): DenBoardConfig {
       people: [],
       tiles: [],
       mediaPlayers: "auto",
-      hideMediaPlayers: []
+      hideMediaPlayers: [],
+      cameras: [],
+      cameraSeconds: 30
     },
     display: {
       clock24h: false,
@@ -249,7 +254,8 @@ export function toPublicConfig(c: DenBoardConfig): DisplayConfigPublic {
     })),
     mediaPlayers: ha.mediaPlayers,
     hideMediaPlayers: ha.hideMediaPlayers,
-    guestModeEntity: ha.guestModeEntity
+    guestModeEntity: ha.guestModeEntity,
+    cameras: ha.cameras.map((x) => ({ entity: x.entity, name: x.name, guestVisible: !!x.guestVisible }))
   };
   return {
     timezone: c.location.timezone,

@@ -60,6 +60,8 @@ export type HaClientOptions = {
   isWatched: (entityId: string) => boolean;
   onEntities: (changed: HaEntity[]) => void;
   onConnection: (connected: boolean) => void;
+  /** Every live state change, watched or not */
+  onChange: (prev: HaEntity, next: HaEntity) => void;
 };
 
 export class HaClient {
@@ -151,6 +153,7 @@ export class HaClient {
           const e = trimState(data.new_state);
           const prev = this.states.get(id);
           this.states.set(id, e);
+          if (prev && prev.state !== e.state) this.opts.onChange(prev, e);
           if (!watched) return;
           // Ignore attribute churn that screens don't show (e.g. media position ticks)
           if (prev && prev.state === e.state && sameAttrs(prev, e)) return;

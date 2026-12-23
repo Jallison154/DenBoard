@@ -62,7 +62,7 @@ function backPath() {
 const VIEW_NAMES: Record<NonNullable<ScreenSetup["view"]>, string> = { portrait: "Portrait TV", landscape: "Landscape TV", nest: "Small screen" };
 
 /** Every open dashboard, live. Changes here happen at once, without Save. */
-function ScreenList() {
+function ScreenList({ cameras }: { cameras: AdminState["cameras"] }) {
   const [screens, setScreens] = useState<ScreenInfo[] | null>(null);
   const [error, setError] = useState("");
   const load = useCallback(async () => {
@@ -116,6 +116,23 @@ function ScreenList() {
               </select>
             </Field>
           </div>
+          {cameras.length > 0 && (
+            <div className="a-row">
+              {s.online && (
+                <>
+                  {cameras.map((x) => (
+                    <button key={x.entity} type="button" className="a-pill" onClick={() => send(s.id, { camera: x.entity })}>
+                      Show {x.name}
+                    </button>
+                  ))}
+                  <button type="button" className="a-add" onClick={() => send(s.id, { camera: null })}>
+                    Hide camera
+                  </button>
+                </>
+              )}
+              <Check label="Camera pop-ups" on={s.popups} set={(v) => send(s.id, { popups: v })} />
+            </div>
+          )}
         </div>
       ))}
     </Group>
@@ -200,7 +217,7 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
       </header>
       {s.demo && <p className="a-hint">This server is in demo mode. Without calendars or devices of your own, the screens show samples.</p>}
 
-      <ScreenList />
+      <ScreenList cameras={state.cameras} />
 
       <Group title="Calendars" status={s.calendarError ? undefined : s.events != null ? `${s.events} events loaded` : undefined}>
         {s.calendarError && <p className="a-error">A calendar didn&apos;t load. {s.calendarError}</p>}
@@ -386,6 +403,37 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
         ))}
         <Add label="Add a device" onClick={() => ha({ tiles: [...c.homeAssistant.tiles, { entity: "", name: "", kind: "door", alertAfterMinutes: 10, guestVisible: false }] })} />
 
+        <h3>Cameras</h3>
+        <p className="a-hint">Pick cameras that are already in Home Assistant. Up to four show along the bottom of the portrait view and down the right side of the landscape view. Add a doorbell or motion sensor to make one pop up large on every screen.</p>
+        {c.homeAssistant.cameras.map((x, i) => (
+          <div className="a-item" key={i}>
+            <div className="a-row">
+              <Entity required value={x.entity} set={(v) => ha({ cameras: at(c.homeAssistant.cameras, i, { entity: v, name: x.name || knownName(v) || "" }) })} list="cameras" placeholder="Search cameras" />
+              <input className="grow" aria-label="Name" placeholder="Name" required value={x.name} onChange={(e) => ha({ cameras: at(c.homeAssistant.cameras, i, { name: e.target.value }) })} />
+              <Remove what={x.name || "camera"} onClick={() => ha({ cameras: without(c.homeAssistant.cameras, i) })} />
+            </div>
+            <div className="a-row">
+              <Entity value={x.trigger} set={(v) => ha({ cameras: at(c.homeAssistant.cameras, i, { trigger: v }) })} placeholder="Pops up when this sensor goes off (optional)" />
+              <Check label="Show to guests" on={x.guestVisible} set={(v) => ha({ cameras: at(c.homeAssistant.cameras, i, { guestVisible: v }) })} />
+            </div>
+          </div>
+        ))}
+        <Add label="Add a camera" onClick={() => ha({ cameras: [...c.homeAssistant.cameras, { entity: "", name: "", trigger: "", guestVisible: false }] })} />
+        {c.homeAssistant.cameras.some((x) => x.trigger) && (
+          <Field label="Seconds a pop-up stays on screen">
+            <Num value={c.homeAssistant.cameraSeconds} min={5} max={600} set={(v) => ha({ cameraSeconds: v })} />
+          </Field>
+        )}
+        <datalist id="cameras">
+          {state.entities
+            .filter((e) => e.id.startsWith("camera."))
+            .map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
+        </datalist>
+
         <h3>Media players to hide from Now Playing</h3>
         {c.homeAssistant.hideMediaPlayers.map((m, i) => (
           <div className="a-row a-item" key={i}>
@@ -485,8 +533,8 @@ function Words({ value, set }: { value: string[]; set: (v: string[]) => void }) 
   );
 }
 
-function Entity({ value, set, required }: { value: string; set: (v: string) => void; required?: boolean }) {
-  return <input className="grow" aria-label="Home Assistant entity" list="entities" placeholder="Search devices" autoComplete="off" spellCheck={false} autoCapitalize="none" required={required} value={value} onChange={(e) => set(e.target.value.trim())} />;
+function Entity({ value, set, required, list = "entities", placeholder = "Search devices" }: { value: string; set: (v: string) => void; required?: boolean; list?: string; placeholder?: string }) {
+  return <input className="grow" aria-label="Home Assistant entity" list={list} placeholder={placeholder} autoComplete="off" spellCheck={false} autoCapitalize="none" required={required} value={value} onChange={(e) => set(e.target.value.trim())} />;
 }
 
 function Add({ label, onClick }: { label: string; onClick: () => void }) {

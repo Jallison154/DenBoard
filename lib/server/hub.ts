@@ -78,6 +78,28 @@ class Hub {
     this.emit({ type: "identify", id, name: this.screens.setup(id).name || "This one" });
   }
 
+  camera(entity: string) {
+    return this.config().homeAssistant.cameras.find((c) => c.entity === entity);
+  }
+
+  /** Put a camera on one screen, or take it down with null. */
+  showCamera(id: string, entity: string | null) {
+    const c = entity ? this.camera(entity) : null;
+    if (entity && !c) return false;
+    this.emit({ type: "camera", id, data: c ? { entity: c.entity, name: c.name, seconds: 300, guestVisible: !!c.guestVisible, auto: false } : null });
+    return true;
+  }
+
+  private cameraTriggers(prev: HaEntity, next: HaEntity) {
+    const gone = (s: string) => s === "unavailable" || s === "unknown";
+    if (gone(prev.state) || gone(next.state)) return;
+    // Doorbells are often event.* entities, whose state is the time of the last press
+    if (next.state !== "on" && !next.id.startsWith("event.")) return;
+    const { cameras, cameraSeconds } = this.config().homeAssistant;
+    const c = cameras.find((x) => x.trigger === next.id);
+    if (c) this.emit({ type: "camera", data: { entity: c.entity, name: c.name, seconds: cameraSeconds, guestVisible: !!c.guestVisible, auto: true } });
+  }
+
   private every(ms: number, fn: () => Promise<void> | void) {
     const run = async () => {
       try {
@@ -171,6 +193,7 @@ class Hub {
       url,
       token,
       isWatched,
+      onChange: (prev, next) => this.cameraTriggers(prev, next),
       onConnection: (connected) => {
         this.snapshot.ha.connected = connected;
         this.emit({ type: "ha", data: { connected, changed: [] } });
