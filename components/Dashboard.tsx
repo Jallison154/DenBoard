@@ -79,7 +79,7 @@ function DashboardInner({ layout: address }: { layout: Layout }) {
         {!photo && <Sky now={minuteNow} weather={state?.weather ?? null} />}
         {!state ? (
           <div className="boot">
-            <Clock now={now} h24={false} size={layout === "nest" ? 128 : 210} />
+            <Clock now={now} h24={false} size={layout === "nest" ? 128 : 150} />
           </div>
         ) : layout === "portrait" ? (
           <Portrait state={state} now={now} minuteNow={minuteNow} guest={guest} tiles={!cameraOk} />
@@ -113,8 +113,12 @@ function visibleCameras(state: Snapshot, guest: boolean) {
 
 /* ───────────── Portrait 1080×1920 — the den's 43" vertical TV ───────────── */
 
-function radarVisible(state: Snapshot) {
-  return !!state.radar && !!state.weather?.precipSoon;
+/** Always up, unless the radar service has gone quiet and the picture would be misleading. */
+function LiveRadar({ state, now, width, height }: { state: Snapshot; now: DateTime; width: number; height: number }) {
+  const newest = state.radar?.frames.at(-1);
+  if (!state.radar || !newest || now.toMillis() - newest.time > 60 * 60_000) return null;
+  const { lat, lon, timezone } = state.config;
+  return <Radar radar={state.radar} lat={lat} lon={lon} tz={timezone} width={width} height={height} quiet={!!state.weather && !state.weather.precipSoon} />;
 }
 
 /** Guests without a shared calendar get the space back instead of an empty grid. */
@@ -125,17 +129,6 @@ function CalendarSection({ state, events, now, guest }: { state: Snapshot; event
     <section className="cal-sec">
       <WeeksCalendar events={events} now={now} tz={c.timezone} h24={c.clock24h} weekStartsOn={c.calendar.weekStartsOn} />
     </section>
-  );
-}
-
-/** The week ahead; when rain is close, the radar sits beside it. */
-function Forecast({ state, days = 6, radar = true }: { state: Snapshot; days?: number; radar?: boolean }) {
-  if (!radar || !radarVisible(state) || !state.radar) return <WeekForecast weather={state.weather} days={days} animate={state.config.weatherMotion} />;
-  return (
-    <div className="wx-row">
-      <WeekForecast weather={state.weather} days={4} animate={state.config.weatherMotion} />
-      <Radar radar={state.radar} lat={state.config.lat} lon={state.config.lon} width={360} height={150} />
-    </div>
   );
 }
 
@@ -163,8 +156,8 @@ function Portrait({ state, now, minuteNow, guest, tiles }: ViewProps) {
   return (
     <div className="layout portrait">
       <header className="hero">
-        <Clock now={now} h24={c.clock24h} size={210} />
-        <WeatherNow weather={state.weather} animate={c.weatherMotion} size={112} />
+        <Clock now={now} h24={c.clock24h} size={150} />
+        <WeatherNow weather={state.weather} animate={c.weatherMotion} size={80} />
       </header>
 
       <AttentionBar items={attention} />
@@ -172,18 +165,20 @@ function Portrait({ state, now, minuteNow, guest, tiles }: ViewProps) {
       {guest && !events.length && <div className="welcome">{c.guestWelcome}</div>}
       <section className="sec" hidden={guest && !events.length}>
         <h2 className="label">Today</h2>
-        <TodayList events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} maxRows={4} guest={guest} guestWelcome={c.guestWelcome} previewTomorrow={guest} scale={0.82} />
+        <TodayList events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} maxRows={4} guest={guest} guestWelcome={c.guestWelcome} previewTomorrow={guest} scale={0.6} />
       </section>
 
       <section className="sec">
-        <Forecast state={state} />
+        <WeekForecast weather={state.weather} days={6} animate={c.weatherMotion} />
       </section>
 
       <CalendarSection state={state} events={events} now={minuteNow} guest={guest} />
 
+      <LiveRadar state={state} now={minuteNow} width={952} height={230} />
+
       <footer className="sec foot">
-        <HouseFooter state={state} guest={guest} avatar={54} />
-        {state.fun && <FunCard items={state.fun.items} rotateSeconds={c.funRotateSeconds} />}
+        <HouseFooter state={state} guest={guest} avatar={40} />
+        {state.fun && <FunCard items={state.fun.items} rotateSeconds={c.funRotateSeconds} scale={0.7} />}
         <CameraRow cameras={visibleCameras(state, guest)} on={tiles} />
       </footer>
     </div>
@@ -202,34 +197,36 @@ function Landscape({ state, now, minuteNow, guest, tiles }: ViewProps) {
   return (
     <div className={`layout landscape ${cameras.length ? "with-cams" : ""}`}>
       <div className="l-left">
-        <Clock now={now} h24={c.clock24h} size={cameras.length ? 150 : 176} />
-        <WeatherNow weather={state.weather} animate={c.weatherMotion} size={88} />
+        <Clock now={now} h24={c.clock24h} size={cameras.length ? 112 : 126} />
+        <WeatherNow weather={state.weather} animate={c.weatherMotion} size={64} />
         <section className="sec">
-          <Forecast state={state} days={cameras.length ? 4 : 5} radar={false} />
+          <WeekForecast weather={state.weather} days={cameras.length ? 4 : 5} animate={c.weatherMotion} />
         </section>
         {guest && !events.length && <div className="welcome">{c.guestWelcome}</div>}
         <section className="sec" hidden={guest && !events.length}>
           <h2 className="label">Today</h2>
-          <TodayList events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} maxRows={3} guest={guest} guestWelcome={c.guestWelcome} previewTomorrow={guest} scale={cameras.length ? 0.64 : 0.74} />
+          <TodayList events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} maxRows={3} guest={guest} guestWelcome={c.guestWelcome} previewTomorrow={guest} scale={cameras.length ? 0.5 : 0.54} />
         </section>
-        {radarVisible(state) && state.radar ? (
-          <Radar radar={state.radar} lat={c.lat} lon={c.lon} width={cameras.length ? 440 : 560} height={130} />
-        ) : (
-          state.fun && (
-            <section className="sec">
-              <FunCard items={state.fun.items} rotateSeconds={c.funRotateSeconds} scale={0.8} />
-            </section>
-          )
+        {!cameras.length && <LiveRadar state={state} now={minuteNow} width={560} height={200} />}
+        {state.fun && (
+          <section className="sec">
+            <FunCard items={state.fun.items} rotateSeconds={c.funRotateSeconds} scale={0.6} />
+          </section>
         )}
       </div>
       <div className="l-right">
         <AttentionBar items={attention} />
         <CalendarSection state={state} events={events} now={minuteNow} guest={guest} />
         <footer className="sec foot">
-          <HouseFooter state={state} guest={guest} avatar={48} />
+          <HouseFooter state={state} guest={guest} avatar={36} />
         </footer>
       </div>
-      <CameraRow cameras={cameras} stacked on={tiles} />
+      {cameras.length > 0 && (
+        <div className="l-cams">
+          <CameraRow cameras={cameras} stacked on={tiles} />
+          {cameras.length < 4 && <LiveRadar state={state} now={minuteNow} width={380} height={214} />}
+        </div>
+      )}
     </div>
   );
 }

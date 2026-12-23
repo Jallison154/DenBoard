@@ -364,15 +364,19 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
           <Entity value={c.homeAssistant.guestModeEntity} set={(v) => ha({ guestModeEntity: v })} />
         </Field>
 
-        <h3>People</h3>
+        <h3>People and vehicles</h3>
         {c.homeAssistant.people.map((p, i) => (
           <div className="a-row a-item" key={i}>
-            <Entity required value={p.entity} set={(v) => ha({ people: at(c.homeAssistant.people, i, { entity: v, name: p.name || knownName(v) || "" }) })} />
+            <Entity required value={p.entity} set={(v) => ha({ people: at(c.homeAssistant.people, i, { entity: v, name: p.name || knownName(v) || "", vehicle: !!v && !v.startsWith("person.") }) })} />
             <input className="grow" aria-label="Name" placeholder="Name" required value={p.name} onChange={(e) => ha({ people: at(c.homeAssistant.people, i, { name: e.target.value }) })} />
+            <label className="a-check">
+              <input type="checkbox" checked={p.vehicle} onChange={(e) => ha({ people: at(c.homeAssistant.people, i, { vehicle: e.target.checked }) })} />
+              Vehicle
+            </label>
             <Remove what={p.name || "person"} onClick={() => ha({ people: without(c.homeAssistant.people, i) })} />
           </div>
         ))}
-        <Add label="Add a person" onClick={() => ha({ people: [...c.homeAssistant.people, { entity: "", name: "" }] })} />
+        <Add label="Add a person or vehicle" onClick={() => ha({ people: [...c.homeAssistant.people, { entity: "", name: "", vehicle: false }] })} />
 
         <h3>Doors, locks and sensors</h3>
         {c.homeAssistant.tiles.map((t, i) => (

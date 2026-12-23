@@ -128,6 +128,13 @@ const P: Record<string, React.ReactNode> = {
       <circle cx="15" cy="10" r=".9" fill="currentColor" />
     </>
   ),
+  car: (
+    <>
+      <path d="M4 16v-3.2a2 2 0 0 1 .5-1.3L6.6 7.2A2 2 0 0 1 8.4 6h7.2a2 2 0 0 1 1.8 1.2l2.1 4.3a2 2 0 0 1 .5 1.3V16a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM5 11.5h14M6.5 17v2M17.5 17v2" />
+      <circle cx="7.8" cy="14.2" r=".9" fill="currentColor" />
+      <circle cx="16.2" cy="14.2" r=".9" fill="currentColor" />
+    </>
+  ),
   wifiOff: (
     <>
       <path d="M3 3l18 18M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 4.3-2.5M19 12.9a10 10 0 0 0-2.4-1.7M2 9.3a15 15 0 0 1 4.2-2.7M22 9.3A15 15 0 0 0 11 5.1" />

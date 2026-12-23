@@ -1,6 +1,6 @@
 /*
  * DenBoard V2 — calm, minimal. Sizes are canvas pixels (portrait canvas 1080×1920, scaled
- * to the TV). On the 43" den TV 1px ≈ 0.02in, so body text stays ≥ 24px.
+ * to the TV). On the 43" den TV 1px ≈ 0.02in, so nothing goes below 12px.
  */
 
 :root {
@@ -89,7 +89,7 @@ h2 {
   border-radius: 999px;
   border: 1px solid rgba(255, 122, 122, 0.4);
   color: #ffb3b3;
-  font-size: 20px;
+  font-size: 14px;
   z-index: 40;
 }
 
@@ -285,7 +285,7 @@ h2 {
   padding-top: 34px;
 }
 .label {
-  font-size: 21px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -351,21 +351,21 @@ h2 {
   position: relative;
 }
 .week-name {
-  font-size: 23px;
+  font-size: 16px;
   color: var(--muted);
   font-weight: 500;
 }
 .week-temps {
-  font-size: 29px;
+  font-size: 20px;
   font-weight: 500;
 }
 .week-temps span {
   margin-left: 10px;
   color: var(--faint);
-  font-size: 25px;
+  font-size: 18px;
 }
 .week-pop {
-  font-size: 18px;
+  font-size: 13px;
   color: var(--accent);
   font-weight: 600;
 }
@@ -373,7 +373,8 @@ h2 {
 /* ───── Radar ───── */
 .radar {
   position: relative;
-  border-radius: 22px;
+  flex: none;
+  border-radius: 14px;
   overflow: hidden;
   background: #15171c;
 }
@@ -384,24 +385,42 @@ h2 {
 .radar-tile:not(.radar-rain) {
   opacity: 0.45;
 }
+.radar-tile.radar-places {
+  opacity: 0.6;
+}
 .radar-rain {
   transition: opacity 0.25s;
 }
 .radar-home {
   position: absolute;
-  width: 14px;
-  height: 14px;
-  margin: -7px 0 0 -7px;
+  /* A pin, so the marker sits above the city's name instead of on it */
+  width: 10px;
+  height: 10px;
+  margin: -26px 0 0 -5px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 5px rgba(138, 180, 255, 0.25);
+}
+.radar-home::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 9px;
+  width: 2px;
+  height: 8px;
+  background: var(--accent);
 }
 .radar-label {
   position: absolute;
   left: 14px;
-  bottom: 12px;
-  font-size: 17px;
-  color: var(--muted);
+  bottom: 9px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.radar-label span {
+  margin-left: 0.6em;
+  font-size: 0.85em;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.72);
 }
 
 /* ───── Today ───── */
@@ -517,7 +536,7 @@ h2 {
 }
 .cal-dow div {
   padding-left: 10px;
-  font-size: 18px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -549,23 +568,23 @@ h2 {
   background: rgba(255, 255, 255, 0.045);
 }
 .cal-num {
-  height: 40px;
+  height: 28px;
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  font-size: 22px;
+  font-size: 15px;
   font-weight: 500;
 }
 .cal-num span {
-  min-width: 36px;
-  height: 36px;
+  min-width: 26px;
+  height: 26px;
   display: grid;
   place-items: center;
 }
 .cal-num em {
   font-style: normal;
-  font-size: 20px;
-  line-height: 36px;
+  font-size: 14px;
+  line-height: 26px;
   color: var(--muted);
 }
 .cal-cell.today .cal-num span {
@@ -579,9 +598,9 @@ h2 {
   opacity: 0.35;
 }
 .cal-ev {
-  margin: 0 0 7px 2px;
-  padding-left: 9px;
-  border-left: 4px solid var(--c);
+  margin: 0 0 5px 2px;
+  padding-left: 8px;
+  border-left: 3px solid var(--c);
   border-radius: 2px;
 }
 .cal .cal-ev.one .cal-ev-text {
@@ -590,7 +609,7 @@ h2 {
   text-overflow: ellipsis;
 }
 .cal-ev-text {
-  font-size: 20px;
+  font-size: 14px;
   line-height: 25px;
   font-weight: 500;
   display: -webkit-box;
@@ -604,7 +623,7 @@ h2 {
 }
 .cal-more {
   padding-left: 15px;
-  font-size: 19px;
+  font-size: 13px;
   line-height: 25px;
   color: var(--muted);
 }
@@ -618,7 +637,7 @@ h2 {
   border-radius: 7px;
   /* no color-mix(): TV browsers before Chromium 111 lack it */
   background: linear-gradient(rgba(11, 12, 15, 0.68), rgba(11, 12, 15, 0.68)), var(--c);
-  font-size: 20px;
+  font-size: 14px;
   line-height: 28px;
   font-weight: 500;
   white-space: nowrap;
@@ -639,13 +658,6 @@ h2 {
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
-.wx-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  column-gap: 32px;
-  align-items: center;
-}
-
 /* ───── Attention ───── */
 .attention {
   display: flex;
@@ -656,9 +668,9 @@ h2 {
   display: inline-flex;
   align-items: center;
   gap: 14px;
-  padding: 14px 26px;
+  padding: 10px 18px;
   border-radius: 999px;
-  font-size: 28px;
+  font-size: 20px;
   font-weight: 600;
   animation: fade-in 0.8s ease;
 }
@@ -688,10 +700,12 @@ h2 {
   align-items: center;
   justify-content: space-between;
   gap: 32px;
+  flex-wrap: wrap;
 }
 .people {
   display: flex;
-  gap: 28px;
+  flex-wrap: wrap;
+  gap: 12px 28px;
 }
 .person {
   display: flex;
@@ -719,14 +733,20 @@ h2 {
   box-shadow: inset 0 0 0 3px var(--good);
 }
 .person-name {
-  font-size: 23px;
+  font-size: 16px;
   font-weight: 500;
 }
-.person.away {
-  opacity: 0.35;
+.person-where {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.person.lost {
+  opacity: 0.4;
 }
 .house-right {
   min-width: 0;
+  margin-left: auto;
   display: flex;
   justify-content: flex-end;
 }
@@ -734,7 +754,7 @@ h2 {
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 25px;
+  font-size: 18px;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -759,9 +779,9 @@ h2 {
   opacity: 0.6;
 }
 .np-art {
-  width: 60px;
-  height: 60px;
-  border-radius: 12px;
+  width: 44px;
+  height: 44px;
+  border-radius: 9px;
   overflow: hidden;
   flex: none;
   display: grid;
@@ -778,14 +798,14 @@ h2 {
   min-width: 0;
 }
 .np-title {
-  font-size: 25px;
+  font-size: 18px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .np-room {
-  font-size: 20px;
+  font-size: 14px;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -859,10 +879,17 @@ h2 {
   column-gap: 64px;
 }
 .landscape.with-cams {
-  grid-template-columns: 440px minmax(0, 1fr) 280px;
+  grid-template-columns: 340px minmax(0, 1fr) 380px;
   column-gap: 38px;
   padding-left: 52px;
   padding-right: 40px;
+}
+.l-cams {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 24px;
+  min-height: 0;
 }
 .landscape .cam-row {
   align-content: center;
@@ -880,10 +907,10 @@ h2 {
   padding-top: 22px;
 }
 .landscape .week-temps {
-  font-size: 25px;
+  font-size: 18px;
 }
 .landscape .week-temps span {
-  font-size: 21px;
+  font-size: 15px;
   margin-left: 6px;
 }
 .landscape .label {
@@ -1095,7 +1122,7 @@ body.pointer {
 .welcome {
   font-family: var(--font-display);
   font-weight: 300;
-  font-size: 84px;
+  font-size: 59px;
   line-height: 1.12;
   letter-spacing: -0.02em;
   text-wrap: balance;
@@ -1150,7 +1177,7 @@ body.pointer {
 .cam figcaption {
   margin-top: 1.6vmin;
   font-family: var(--font-display);
-  font-size: 4.6vmin;
+  font-size: 3.4vmin;
   line-height: 1.2;
 }
 .cam figcaption span {
@@ -1186,7 +1213,7 @@ body.pointer {
   bottom: 0;
   padding: 26px 14px 9px;
   background: linear-gradient(transparent, rgba(7, 8, 11, 0.75));
-  font-size: 20px;
+  font-size: 14px;
   font-weight: 500;
 }
 .cam-row figcaption span {

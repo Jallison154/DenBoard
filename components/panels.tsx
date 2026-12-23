@@ -19,7 +19,7 @@ export function Clock({ now, h24, size = 220 }: { now: DateTime; h24: boolean; s
         {h24 ? now.toFormat("HH:mm") : now.toFormat("h:mm")}
         {!h24 && <span className="clock-ampm" style={{ fontSize: size * 0.2 }}>{now.toFormat("a")}</span>}
       </div>
-      <div className="clock-date" style={{ fontSize: Math.max(26, Math.round(size * 0.18)) }}>
+      <div className="clock-date" style={{ fontSize: Math.max(18, Math.round(size * 0.18)) }}>
         {now.toFormat("cccc, LLLL d")}
       </div>
     </div>
@@ -41,7 +41,7 @@ export function WeatherNow({ weather, size = 120, animate = true }: { weather: W
           {deg}
         </div>
       </div>
-      <div className="wn-sub" style={{ fontSize: Math.max(24, size * 0.23) }}>
+      <div className="wn-sub" style={{ fontSize: Math.max(18, size * 0.23) }}>
         {c.label} · {today.hi}
         {deg} / {today.lo}
         {deg}
@@ -58,7 +58,7 @@ export function WeekForecast({ weather, days = 6, animate = true }: { weather: W
       {weather.daily.slice(1, 1 + days).map((d) => (
         <div key={d.date} className="week-day">
           <div className="week-name">{DateTime.fromISO(d.date).toFormat("ccc")}</div>
-          <WeatherIcon kind={d.kind} size={56} animate={animate} />
+          <WeatherIcon kind={d.kind} size={42} animate={animate} />
           <div className="week-temps">
             {d.hi}
             {deg}
@@ -76,7 +76,7 @@ export function WeekForecast({ weather, days = 6, animate = true }: { weather: W
 
 /* ──────────────────────────── Radar ───────────────────────────── */
 
-const Z = 7;
+const Z = 6; // about 600 miles across the wide map, enough to see weather coming
 function project(lat: number, lon: number) {
   const n = 256 * 2 ** Z;
   const x = ((lon + 180) / 360) * n;
@@ -87,7 +87,7 @@ function project(lat: number, lon: number) {
 
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas";
 
-export function Radar({ radar, lat, lon, width, height, scale = 1.6 }: { radar: RadarSlice; lat: number; lon: number; width: number; height: number; scale?: number }) {
+export function Radar({ radar, lat, lon, tz, width, height, quiet, scale = 1.6 }: { radar: RadarSlice; lat: number; lon: number; tz: string; width: number; height: number; quiet: boolean; scale?: number }) {
   const [frame, setFrame] = useState(radar.frames.length - 1);
   useEffect(() => {
     let i = 0;
@@ -127,8 +127,17 @@ export function Radar({ radar, lat, lon, width, height, scale = 1.6 }: { radar: 
           />
         ))
       )}
+      {tiles.map((t) => (
+        <img key={`l${t.tx}${t.ty}`} className="radar-tile radar-places" src={`${ESRI}/World_Dark_Gray_Reference/MapServer/tile/${Z}/${t.ty}/${t.tx}`} style={{ left: t.left, top: t.top, width: size, height: size }} alt="" />
+      ))}
       <div className="radar-home" style={{ left: width / 2, top: height / 2 }} />
-      <div className="radar-label">Radar · {f ? DateTime.fromMillis(f.time).toFormat("h:mm a") : ""}</div>
+      <div className="radar-label">
+        Radar
+        <span>
+          {f ? DateTime.fromMillis(f.time).setZone(tz).toFormat("h:mm a") : ""}
+          {quiet && " \u00b7 Dry for the next couple of hours"}
+        </span>
+      </div>
     </div>
   );
 }
@@ -294,13 +303,21 @@ export function AttentionBar({ items }: { items: Attention[] }) {
     <div className="attention">
       {items.map((a) => (
         <div key={a.id} className={`attention-item ${a.tone}`}>
-          <Icon name={a.icon} size={32} stroke={2} />
+          <Icon name={a.icon} size={23} stroke={2} />
           <span>{a.text}</span>
           {a.sub && <span className="attention-sub">{a.sub}</span>}
         </div>
       ))}
     </div>
   );
+}
+
+/** "Home", "Away", or the name of the Home Assistant zone they're in. */
+function whereabouts(state?: string) {
+  if (!state || state === "unavailable" || state === "unknown") return "Unknown";
+  if (state === "not_home") return "Away";
+  const s = state.replace(/_/g, " ");
+  return s[0].toUpperCase() + s.slice(1);
 }
 
 export function People({ state, size = 56 }: { state: Snapshot; size?: number }) {
@@ -310,14 +327,17 @@ export function People({ state, size = 56 }: { state: Snapshot; size?: number })
     <div className="people">
       {people.map((p) => {
         const e = state.ha.entities[p.entity];
-        const home = e?.state === "home";
+        const where = whereabouts(e?.state);
         const pic = e?.attrs.entity_picture ? `${basePath}/api/ha/image?entity=${p.entity}` : p.picture;
         return (
-          <div key={p.entity} className={`person ${home ? "home" : "away"}`}>
+          <div key={p.entity} className={`person ${where === "Home" ? "home" : ""} ${where === "Unknown" ? "lost" : ""}`}>
             <div className="avatar" style={{ width: size, height: size, fontSize: size * 0.42 }}>
-              {pic ? <img src={pic} alt="" /> : p.name.slice(0, 1)}
+              {p.vehicle ? <Icon name="car" size={size * 0.56} /> : pic ? <img src={pic} alt="" /> : p.name.slice(0, 1)}
             </div>
-            <div className="person-name">{p.name}</div>
+            <div>
+              <div className="person-name">{p.name}</div>
+              <div className="person-where">{where}</div>
+            </div>
           </div>
         );
       })}
@@ -326,42 +346,89 @@ export function People({ state, size = 56 }: { state: Snapshot; size?: number })
 }
 
 /**
- * One calm line about the house instead of a wall of tiles:
- * "All locked · 69° inside". Anything wrong goes to the alert bar instead.
+ * One calm line about the house instead of a wall of tiles: "All locked · 69° inside".
+ * Anything open or unlocked is named here at once; the alert bar follows if it stays that way.
  */
 export function HouseSummary({ state, guest }: { state: Snapshot; guest: boolean }) {
-  const parts: string[] = [];
   const tiles = state.config.house.tiles.filter((t) => !guest || t.guestVisible);
   const ent = (id: string) => state.ha.entities[id];
-  const secure = tiles.filter((t) => ["lock", "door", "garage", "window"].includes(t.kind) && ent(t.entity));
-  let ok = true;
-  if (secure.length && !guest) {
-    const open = secure.filter((t) => t.alertWhen.includes(ent(t.entity)!.state));
-    ok = open.length === 0;
-    parts.push(ok ? (secure.some((t) => t.kind === "lock") ? "All locked" : "All closed") : `${open.length} open`);
+  const secure = guest ? [] : tiles.filter((t) => ["lock", "door", "garage", "window"].includes(t.kind) && ent(t.entity));
+  const wrong: string[] = [];
+  for (const t of secure) {
+    const s = ent(t.entity)!.state;
+    if (t.alertWhen.includes(s)) wrong.push(`${t.name} ${stateWord(t.kind, s)}`);
+    // Never claim "all locked" about something that can't be checked
+    else if (s === "unavailable" || s === "unknown") wrong.push(`${t.name} not responding`);
   }
+  const calm: string[] = [];
+  if (secure.length && !wrong.length && state.ha.connected) calm.push(secure.some((t) => t.kind === "lock") ? "All locked" : "All closed");
   for (const t of tiles) {
-    const e = ent(t.entity);
-    if (!e) continue;
-    if (t.kind === "climate" && e.attrs.current_temperature != null) parts.push(`${Math.round(Number(e.attrs.current_temperature))}${deg} inside`);
+    const temp = t.kind === "climate" ? ent(t.entity)?.attrs.current_temperature : null;
+    if (temp != null) calm.push(`${Math.round(Number(temp))}${deg} inside`);
   }
-  if (!parts.length) return null;
+  if (!wrong.length && !calm.length) return null;
   return (
     <div className="house-summary">
-      <Icon name={ok ? "check" : "alert"} size={26} stroke={2.2} className={ok ? "ok" : "warn"} />
-      {parts.join("  ·  ")}
+      <Icon name={wrong.length ? "alert" : "check"} size={19} stroke={2.2} className={wrong.length ? "warn" : "ok"} />
+      <span>
+        {wrong.length > 0 && <span className="warn">{wrong.join("  \u00b7  ")}</span>}
+        {wrong.length > 0 && calm.length > 0 && "  \u00b7  "}
+        {calm.join("  \u00b7  ")}
+      </span>
     </div>
   );
 }
+
+/** Google TV and Android TV only say which app is open, and by its package name. */
+const TV_APPS: Record<string, string> = {
+  "com.netflix.ninja": "Netflix",
+  "com.google.android.youtube.tv": "YouTube",
+  "com.google.android.youtube.tvunplugged": "YouTube TV",
+  "com.google.android.youtube.tvmusic": "YouTube Music",
+  "com.disney.disneyplus": "Disney+",
+  "com.hulu.livingroomplus": "Hulu",
+  "com.hulu.plus": "Hulu",
+  "com.amazon.amazonvideo.livingroom": "Prime Video",
+  "com.wbd.stream": "Max",
+  "com.hbo.hbonow": "Max",
+  "com.apple.atve.androidtv.appletv": "Apple TV",
+  "com.peacocktv.peacockandroid": "Peacock",
+  "com.cbs.ott": "Paramount+",
+  "com.plexapp.android": "Plex",
+  "com.spotify.tv.android": "Spotify",
+  "com.espn.score_center": "ESPN",
+  "com.sling": "Sling",
+  "com.tubitv": "Tubi",
+  "tv.pluto.android": "Pluto TV",
+  "tv.twitch.android.app": "Twitch",
+  "org.jellyfin.androidtv": "Jellyfin"
+};
+
+/** An app name fit to show, or "" for home screens and system services. */
+function appName(e: HaEntity): string {
+  const app = String(e.attrs.app_name ?? "");
+  return TV_APPS[app] ?? (/^[a-z][\w-]*(\.[\w-]+)+$/.test(app) ? "" : app);
+}
+
+const roomOf = (e: HaEntity) => e.name.toLowerCase().replace(/\b(apple|google|android|tv|display|cast|\d+)\b/g, "").replace(/\s+/g, " ").trim();
 
 /** What's on, newest first. A pause stays up for a while, since people come back. */
 export function nowPlaying(state: Snapshot): HaEntity[] {
   const hidden = new Set(state.config.house.hideMediaPlayers);
   const seen = new Set<string>();
-  return Object.values(state.ha.entities)
-    .filter((e) => e.id.startsWith("media_player.") && !hidden.has(e.id) && (e.attrs.media_title || e.attrs.app_name))
-    .filter((e) => e.state === "playing" || (e.state === "paused" && Date.now() - e.changed < 15 * 60_000))
-    .sort((a, b) => Number(b.state === "playing") - Number(a.state === "playing") || Number(isAppleTv(b)) - Number(isAppleTv(a)) || b.changed - a.changed)
+  const rank = (e: HaEntity) => ["playing", "on", "paused"].indexOf(e.state);
+  const active = Object.values(state.ha.entities).filter(
+    (e) =>
+      e.id.startsWith("media_player.") &&
+      !hidden.has(e.id) &&
+      (e.attrs.media_title || appName(e)) &&
+      (e.state === "playing" || (e.state === "on" && !!appName(e)) || (e.state === "paused" && Date.now() - e.changed < 15 * 60_000))
+  );
+  // "on" only tells us the app, so it gives way to anything in that room with a title
+  const detailed = new Set(active.filter((e) => e.state !== "on").map(roomOf));
+  return active
+    .filter((e) => e.state !== "on" || !detailed.has(roomOf(e)))
+    .sort((a, b) => rank(a) - rank(b) || Number(isAppleTv(b)) - Number(isAppleTv(a)) || b.changed - a.changed)
     .filter((e) => {
       // The TV or speaker an Apple TV plays through often reports the same thing again
       const what = String(e.attrs.media_title ?? "").toLowerCase();
@@ -374,7 +441,8 @@ export function nowPlaying(state: Snapshot): HaEntity[] {
 const isAppleTv = (e: HaEntity) => /apple[ _]?tv/i.test(`${e.id} ${e.name}`);
 
 function Player({ p }: { p: HaEntity }) {
-  const { media_title, media_series_title: series, media_season: season, media_episode: episode, media_artist: artist, app_name: app } = p.attrs;
+  const { media_title, media_series_title: series, media_season: season, media_episode: episode, media_artist: artist } = p.attrs;
+  const app = appName(p);
   const music = p.attrs.media_content_type === "music" || !!artist;
   const title = series || media_title || app;
   const number = series && season && episode ? `S${season} E${episode}` : "";
@@ -385,7 +453,7 @@ function Player({ p }: { p: HaEntity }) {
         {p.attrs.entity_picture ? (
           <img src={`${basePath}/api/ha/image?entity=${p.id}&t=${encodeURIComponent(`${series ?? ""} ${media_title ?? app}`)}`} alt="" />
         ) : (
-          <Icon name={music ? "music" : "tv"} size={28} />
+          <Icon name={music ? "music" : "tv"} size={21} />
         )}
       </div>
       <div className="np-text">

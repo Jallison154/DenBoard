@@ -13,7 +13,7 @@ as small dots. Everything is readable from 6–10 ft.
 - **Responds to what's happening.** The Today list counts down to the next event and
   highlights the one happening now with a progress bar. Unlocked doors or an open garage
   rise to an alert bar after a delay you set. Now Playing appears when media is playing.
-  Radar only shows when rain or snow is near. Severe NWS alerts pulse red.
+  A small radar map is always up. Severe NWS alerts pulse red.
 - **Correct recurring events.** It uses ical.js, so BYDAY, EXDATE, moved or cancelled
   instances, and DST all work. V1's parser only handled simple FREQ rules.
 - **Quiet background.** Near-black with one soft wash of color that follows the sun and

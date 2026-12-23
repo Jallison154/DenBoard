@@ -217,17 +217,9 @@ class Hub {
     const data = await loadWeather(this.config());
     this.snapshot.weather = data;
     this.emit({ type: "weather", data });
-    // Radar only matters when something is falling nearby
-    if (!data.precipSoon && !isDemo() && this.snapshot.radar) {
-      this.snapshot.radar = null;
-      this.emit({ type: "radar", data: null });
-    } else if ((data.precipSoon || isDemo()) && !this.snapshot.radar) {
-      await this.refreshRadar();
-    }
   }
 
   private async refreshRadar() {
-    if (!isDemo() && !this.snapshot.weather?.precipSoon) return;
     const data = await loadRadar();
     this.snapshot.radar = data;
     this.emit({ type: "radar", data });

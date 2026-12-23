@@ -6,13 +6,13 @@ import type { CalEvent } from "@/lib/types";
 import { eventEnd, eventStart, fmtTime } from "@/lib/time";
 
 /* Keep these in step with the .cal-* rules in globals.css */
-const HEAD = 46; // day number, including the cell's top padding
-const GAP = 6; // space under each event
+const HEAD = 34; // day number, including the cell's top padding
+const GAP = 5; // space under each event
 const INSET = 20; // cell padding + event stripe, left and right together
-const MIN_ROW = 96;
-const MAX_AIR = 60;
+const MIN_ROW = 70;
+const MAX_AIR = 90;
 /** Text sizes to try, biggest first. 1px is about 0.02in on the 43" TV. */
-const SIZES = [17, 16, 15];
+const SIZES = [13, 12];
 /** Narrowest and widest a day column may get, as a share of the row (even would be 0.143) */
 const MIN_COL = 0.112;
 const MAX_COL = 0.2;
@@ -42,7 +42,7 @@ function width100(text: string, family: string) {
 function wrap(text: string, room: number, size: number, family: string) {
   const parts = text.split(/(?<=[\s\-–—])/).filter(Boolean);
   const longest = Math.max(...parts.map((w) => width100(w.trimEnd(), family)));
-  const fitSize = Math.max(14, Math.min(size, Math.floor((room / longest) * 100)));
+  const fitSize = Math.max(11, Math.min(size, Math.floor((room / longest) * 100)));
   let lines = 1;
   let line = "";
   for (const part of parts) {
@@ -125,7 +125,7 @@ export function WeeksCalendar({ events, now, tz, h24, weekStartsOn, weeks = 3 }:
 
   const today = now.startOf("day");
   const label = (e: CalEvent) => (e.allDay ? "" : fmtTime(eventStart(e, tz), h24, true));
-  const evenLanes = Math.max(1, Math.floor((box.h / weeks - HEAD) / laneOf(16) / 2));
+  const evenLanes = Math.max(1, Math.floor((box.h / weeks - HEAD) / laneOf(12) / 2));
 
   // Work out what each day shows. Finished events leave today's box so what's left has room.
   const plan = (size: number, cols: number[]) =>
@@ -151,7 +151,7 @@ export function WeeksCalendar({ events, now, tz, h24, weekStartsOn, weeks = 3 }:
 
     // Busy days earn width from quiet ones, a sliver at a time, while it makes the calendar shorter.
     // Shrunken words and bars count heavily against a layout, so long ones get room to stay whole.
-    const probe = 16;
+    const probe = 13;
     const cost = (v: View, cols: number[]) => {
       let n = height(v);
       for (const { cells, bars } of v) {
@@ -265,7 +265,7 @@ export function WeeksCalendar({ events, now, tz, h24, weekStartsOn, weeks = 3 }:
                     className={`cal-bar ${b.startsHere ? "" : "from"} ${b.endsHere ? "" : "to"} ${days[b.col + b.span - 1] < today ? "past" : ""}`}
                     style={{ ["--c" as string]: b.e.color, left: `${leftOf(b.col) * 100}%`, width: `${(leftOf(b.col + b.span) - leftOf(b.col)) * 100}%`, top: HEAD + b.lane * LANE }}
                   >
-                    <div style={{ height: LANE - 6, lineHeight: `${LANE - 6}px`, fontSize: Math.max(14, Math.min(size, Math.floor((((leftOf(b.col + b.span) - leftOf(b.col)) * box.w - 28) / width100(b.e.title, box.family)) * 100))) }}>{b.e.title}</div>
+                    <div style={{ height: LANE - 6, lineHeight: `${LANE - 6}px`, fontSize: Math.max(11, Math.min(size, Math.floor((((leftOf(b.col + b.span) - leftOf(b.col)) * box.w - 28) / width100(b.e.title, box.family)) * 100))) }}>{b.e.title}</div>
                   </div>
                 ))}
             </div>

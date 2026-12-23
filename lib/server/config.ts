@@ -37,7 +37,8 @@ export type DenBoardConfig = {
   homeAssistant: {
     url: string;
     guestModeEntity: string;
-    people: { entity: string; name: string; picture?: string }[];
+    /** vehicle: assumed for anything that isn't a person.* entity */
+    people: { entity: string; name: string; picture?: string; vehicle?: boolean }[];
     tiles: {
       entity: string;
       name: string;
@@ -84,6 +85,8 @@ export const DEFAULT_ALERT_STATES: Record<HouseTileKind, string[]> = {
   light: [],
   switch: []
 };
+
+export const isVehicle = (p: { entity: string; vehicle?: boolean }) => p.vehicle ?? !p.entity.startsWith("person.");
 
 function num(v: string | undefined, fallback: number) {
   const n = Number(v);
@@ -245,7 +248,7 @@ export function configMtime(): number {
 export function toPublicConfig(c: DenBoardConfig): DisplayConfigPublic {
   const ha = c.homeAssistant;
   const house: HouseConfigPublic = {
-    people: ha.people,
+    people: ha.people.map((p) => ({ ...p, vehicle: isVehicle(p) })),
     tiles: ha.tiles.map((t) => ({
       entity: t.entity,
       name: t.name,

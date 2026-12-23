@@ -53,7 +53,7 @@ export type WeatherSlice = {
     sunrise: string;
     sunset: string;
   }[];
-  /** True when precipitation is happening or likely within ~2 hours (drives radar). */
+  /** True when precipitation is happening or likely within ~2 hours (words under the radar). */
   precipSoon: boolean;
   alerts: { id: string; event: string; headline: string; severity: string; ends?: string }[];
   updatedAt: number;
@@ -87,7 +87,7 @@ export type HaEntity = {
 export type HouseTileKind = "lock" | "door" | "garage" | "window" | "climate" | "sensor" | "light" | "switch";
 
 export type HouseConfigPublic = {
-  people: { entity: string; name: string; picture?: string }[];
+  people: { entity: string; name: string; picture?: string; vehicle: boolean }[];
   tiles: {
     entity: string;
     name: string;
@@ -190,7 +190,7 @@ export type AdminConfig = {
   homeAssistant: {
     url: string;
     guestModeEntity: string;
-    people: { entity: string; name: string }[];
+    people: { entity: string; name: string; vehicle: boolean }[];
     tiles: { entity: string; name: string; kind: HouseTileKind; alertAfterMinutes: number; guestVisible: boolean }[];
     hideMediaPlayers: string[];
     cameras: { entity: string; name: string; trigger: string; guestVisible: boolean }[];
