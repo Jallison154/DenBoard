@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useRef, useEffect, useMemo, useState } from "react";
 import { DateTime } from "luxon";
 import type { CalEvent, FunItem, HaEntity, RadarSlice, Snapshot, WeatherSlice } from "@/lib/types";
 import { eventEnd, eventStart, fmtTime, humanDuration, onDay } from "@/lib/time";
@@ -354,34 +354,56 @@ export function HouseSummary({ state, guest }: { state: Snapshot; guest: boolean
   );
 }
 
+/** What's on, newest first. A pause stays up for a while, since people come back. */
 export function nowPlaying(state: Snapshot): HaEntity[] {
   const hidden = new Set(state.config.house.hideMediaPlayers);
+  const seen = new Set<string>();
   return Object.values(state.ha.entities)
-    .filter((e) => e.id.startsWith("media_player.") && !hidden.has(e.id) && e.state === "playing" && (e.attrs.media_title || e.attrs.app_name))
-    .sort((a, b) => b.changed - a.changed);
+    .filter((e) => e.id.startsWith("media_player.") && !hidden.has(e.id) && (e.attrs.media_title || e.attrs.app_name))
+    .filter((e) => e.state === "playing" || (e.state === "paused" && Date.now() - e.changed < 15 * 60_000))
+    .sort((a, b) => Number(b.state === "playing") - Number(a.state === "playing") || Number(isAppleTv(b)) - Number(isAppleTv(a)) || b.changed - a.changed)
+    .filter((e) => {
+      // The TV or speaker an Apple TV plays through often reports the same thing again
+      const what = String(e.attrs.media_title ?? "").toLowerCase();
+      if (what && seen.has(what)) return false;
+      seen.add(what);
+      return true;
+    });
 }
 
-export function NowPlaying({ players }: { players: HaEntity[] }) {
-  const p = players[0];
-  if (!p) return null;
-  const music = p.attrs.media_content_type === "music" || !!p.attrs.media_artist;
-  const sub = p.attrs.media_artist || p.attrs.media_series_title || "";
+const isAppleTv = (e: HaEntity) => /apple[ _]?tv/i.test(`${e.id} ${e.name}`);
+
+function Player({ p }: { p: HaEntity }) {
+  const { media_title, media_series_title: series, media_season: season, media_episode: episode, media_artist: artist, app_name: app } = p.attrs;
+  const music = p.attrs.media_content_type === "music" || !!artist;
+  const title = series || media_title || app;
+  const number = series && season && episode ? `S${season} E${episode}` : "";
+  const about = [p.state === "paused" && "Paused", p.name, number || artist, app !== title && app].filter(Boolean).join(" \u00b7 ");
   return (
-    <div className="np">
+    <div className={`np ${p.state === "paused" ? "paused" : ""}`}>
       <div className="np-art">
         {p.attrs.entity_picture ? (
-          <img src={`${basePath}/api/ha/image?entity=${p.id}&t=${encodeURIComponent(String(p.attrs.media_title ?? ""))}`} alt="" />
+          <img src={`${basePath}/api/ha/image?entity=${p.id}&t=${encodeURIComponent(`${series ?? ""} ${media_title ?? app}`)}`} alt="" />
         ) : (
           <Icon name={music ? "music" : "tv"} size={28} />
         )}
       </div>
       <div className="np-text">
-        <div className="np-title">{p.attrs.media_title ?? p.attrs.app_name}</div>
-        <div className="np-room">
-          {sub ? `${sub} · ` : ""}
-          {p.name}
-        </div>
+        <div className="np-title">{title}</div>
+        <div className="np-room">{about}</div>
       </div>
+    </div>
+  );
+}
+
+export function NowPlaying({ players }: { players: HaEntity[] }) {
+  if (!players.length) return null;
+  const shown = players.slice(0, 3);
+  return (
+    <div className="np-row" style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}>
+      {shown.map((p) => (
+        <Player key={p.id} p={p} />
+      ))}
     </div>
   );
 }
@@ -391,22 +413,29 @@ export function NowPlaying({ players }: { players: HaEntity[] }) {
 const FUN_LABEL: Record<FunItem["kind"], string> = { joke: "Dad joke", fact: "Did you know", history: "On this day" };
 
 export function FunCard({ items, rotateSeconds, scale = 1 }: { items: FunItem[]; rotateSeconds: number; scale?: number }) {
-  const [idx, setIdx] = useState(0);
+  // Turns come from the clock, so every TV changes together and a reload doesn't skip ahead
+  const every = Math.max(1, rotateSeconds) * 1000;
+  const [turn, setTurn] = useState(() => Math.floor(Date.now() / every));
+  const [item, setItem] = useState<FunItem | undefined>(() => items[turn % Math.max(1, items.length)]);
   const [reveal, setReveal] = useState(false);
   useEffect(() => {
+    const t = setTimeout(() => setTurn(Math.floor(Date.now() / every)), every - (Date.now() % every) + 50);
+    return () => clearTimeout(t);
+  }, [turn, every]);
+  // New items arrive from the server now and then; what's showing stays until its turn is over
+  const latest = useRef(items);
+  latest.current = items;
+  const none = !items.length;
+  useEffect(() => {
+    setItem(latest.current[turn % Math.max(1, latest.current.length)]);
     setReveal(false);
-    const r = setTimeout(() => setReveal(true), Math.min(12, rotateSeconds * 0.35) * 1000);
-    const n = setTimeout(() => setIdx((i) => (i + 1) % Math.max(1, items.length)), rotateSeconds * 1000);
-    return () => {
-      clearTimeout(r);
-      clearTimeout(n);
-    };
-  }, [idx, items.length, rotateSeconds]);
+    const r = setTimeout(() => setReveal(true), Math.min(12_000, every * 0.35));
+    return () => clearTimeout(r);
+  }, [turn, every, none]);
 
-  const item = items[idx % Math.max(1, items.length)];
   if (!item) return null;
   return (
-    <div className="fun" key={idx} style={{ ["--k" as string]: scale }}>
+    <div className="fun" key={turn} style={{ ["--k" as string]: scale }}>
       <div className="fun-label">
         {FUN_LABEL[item.kind]}
         {item.meta && <span> · {item.meta}</span>}

@@ -118,7 +118,7 @@ export function defaultConfig(): DenBoardConfig {
       weatherMotion: true,
       guestWelcome: "Welcome! Make yourself at home.",
       nightDim: { start: "22:30", end: "06:00", level: 0.45 },
-      funRotateSeconds: 75,
+      funRotateSeconds: 3600,
       fun: { jokes: true, facts: true, history: true }
     },
     background: { enabled: true, keywords: ["mountains"], holidays: true, skipHolidays: [], followSun: true, minutes: 30, brightness: 0.55 }
@@ -200,6 +200,8 @@ function merge(raw: Partial<DenBoardConfig>): DenBoardConfig {
     display: {
       ...d.display,
       ...raw.display,
+      // 75 was the old default, saved into every config file; nobody picked it
+      ...((raw.display?.funRotateSeconds ?? 75) === 75 && { funRotateSeconds: d.display.funRotateSeconds }),
       fun: { ...d.display.fun, ...raw.display?.fun }
     },
     background: { ...d.background, ...raw.background }

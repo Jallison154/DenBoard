@@ -82,9 +82,11 @@ export function demoEntities(): HaEntity[] {
     e("binary_sensor.back_door", "off", "Back Door", 200),
     e("climate.thermostat", "heat", "Thermostat", 30, { current_temperature: 69, temperature: 70, hvac_action: "heating" }),
     e("sensor.outdoor_aqi", "38", "Air Quality", 10, { unit_of_measurement: "AQI" }),
-    e("media_player.living_room_tv", "playing", "Living Room TV", 12, {
-      media_title: "The Great British Bake Off",
-      media_series_title: "Bread Week",
+    e("media_player.living_room_apple_tv", "playing", "Living Room", 12, {
+      media_title: "Bread Week",
+      media_series_title: "The Great British Bake Off",
+      media_season: "9",
+      media_episode: "3",
       app_name: "Netflix",
       media_content_type: "tvshow"
     }),

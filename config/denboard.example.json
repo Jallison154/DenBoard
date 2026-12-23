@@ -29,7 +29,7 @@
     "clock24h": false,
     "guestWelcome": "Welcome! Make yourself at home.",
     "nightDim": { "start": "22:30", "end": "06:00", "level": 0.45 },
-    "funRotateSeconds": 75,
+    "funRotateSeconds": 3600,
     "fun": { "jokes": true, "facts": true, "history": true }
   }
 }

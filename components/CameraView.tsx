@@ -1,19 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLive } from "./useLive";
 import type { CameraShow } from "@/lib/types";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
-/**
- * One still after another instead of video, because stills work in every TV browser and
- * need no extra server.
- */
-function useStills(entity: string, every: number, small = false) {
+/** One snapshot after another: fills in while the video starts, or when a TV can't play it. */
+function useStills(entity: string, every: number, on: boolean, small = false) {
   const [src, setSrc] = useState("");
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    if (!on) return;
     let live = true;
     let url = "";
     let timer: ReturnType<typeof setTimeout>;
@@ -48,14 +47,17 @@ function useStills(entity: string, every: number, small = false) {
       clearTimeout(timer);
       if (url) URL.revokeObjectURL(url);
     };
-  }, [entity, every, small]);
+  }, [entity, every, on, small]);
 
   return { src, failed };
 }
 
 /** A camera large over the dashboard. */
 export function CameraView({ show, close }: { show: CameraShow; close: () => void }) {
-  const { src, failed } = useStills(show.entity, 700);
+  const video = useRef<HTMLVideoElement>(null);
+  const status = useLive(video, show.entity, true);
+  const live = status === "live";
+  const { src, failed } = useStills(show.entity, 700, !live);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && close();
@@ -63,37 +65,46 @@ export function CameraView({ show, close }: { show: CameraShow; close: () => voi
     return () => window.removeEventListener("keydown", key);
   }, [close]);
 
+  const note = live ? "" : failed ? (src ? "Picture paused, reconnecting" : "Camera isn\u2019t answering") : status === "failed" ? "Snapshots" : "Starting live video";
   return (
     <div className="cam" role="dialog" aria-label={`${show.name} camera`} onClick={close}>
       <figure>
-        {src ? <img src={src} alt="" /> : <div className="cam-wait" />}
+        <video ref={video} className={live ? "" : "warming"} muted playsInline />
+        {!live && (src ? <img src={src} alt="" /> : <div className="cam-wait" />)}
         <figcaption>
           {show.name}
-          {failed ? <span>{src ? "Picture paused, reconnecting" : "Camera isn\u2019t answering"}</span> : !src && <span>Connecting</span>}
+          {note && <span>{note}</span>}
         </figcaption>
       </figure>
     </div>
   );
 }
 
-function CameraTile({ entity, name }: { entity: string; name: string }) {
-  const { src, failed } = useStills(entity, 2000, true);
+function CameraTile({ entity, name, on }: { entity: string; name: string; on: boolean }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const status = useLive(video, entity, on);
+  const live = status === "live";
+  const { src, failed } = useStills(entity, 2000, on && !live, true);
   return (
-    <figure className={failed ? "stale" : ""}>
-      {src && <img src={src} alt="" />}
-      <figcaption>{failed ? `${name} \u00b7 offline` : name}</figcaption>
+    <figure className={failed && !live ? "stale" : ""}>
+      <video ref={video} className={live ? "" : "warming"} muted playsInline />
+      {!live && src && <img src={src} alt="" />}
+      <figcaption>
+        {name}
+        {!live && (failed ? <span>offline</span> : status === "failed" && <span>snapshots</span>)}
+      </figcaption>
     </figure>
   );
 }
 
-/** The cameras, side by side or stacked. */
-export function CameraRow({ cameras, stacked }: { cameras: { entity: string; name: string }[]; stacked?: boolean }) {
+/** The cameras, side by side or stacked. Off while one is shown large, so the TV plays one video. */
+export function CameraRow({ cameras, stacked, on }: { cameras: { entity: string; name: string }[]; stacked?: boolean; on: boolean }) {
   if (!cameras.length) return null;
   const shown = cameras.slice(0, 4);
   return (
     <section className="cam-row" style={stacked ? undefined : { gridTemplateColumns: `repeat(${Math.max(3, shown.length)}, minmax(0, 1fr))` }}>
       {shown.map((c) => (
-        <CameraTile key={c.entity} entity={c.entity} name={c.name} />
+        <CameraTile key={c.entity} entity={c.entity} name={c.name} on={on} />
       ))}
     </section>
   );

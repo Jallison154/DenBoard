@@ -64,11 +64,11 @@ Its entity, `input_boolean.denboard_guest_mode`, switches every screen set to fo
 
 ### Cameras
 
-Add your cameras to Home Assistant (for Scrypted, a Generic Camera with its RTSP Rebroadcast
-URL), then pick them under Settings → Home Assistant → Cameras. Up to four show along
+Add your cameras to Home Assistant (a Generic Camera with the
+camera's or Scrypted's RTSP address as the stream source), then pick them under Settings → Home Assistant → Cameras. Up to four show along
 the bottom of the portrait view and down the right side of the landscape view. "Show" puts one on a TV for five
-minutes; a doorbell or motion sensor can pop one up on its own. TVs get a new picture about once
-a second. With no login, anyone on your network can view the cameras you add.
+minutes; a doorbell or motion sensor can pop one up on its own. TVs play live video
+(H.264; H.265 only where the TV supports it) and fall back to snapshots when they can't. With no login, anyone on your network can view the cameras you add.
 
 ## Setup
 
@@ -85,7 +85,7 @@ any time (see `config/denboard.example.json`): every screen reloads itself withi
 - **homeAssistant.people**: `person.*` or `device_tracker.*`.
 - **homeAssistant.tiles**: `kind` is `lock | door | garage | window | climate | sensor | light | switch`.
   `alertAfterMinutes` sets how long a lock/door/garage can stay open before it reaches the alert bar.
-- **mediaPlayers**: `"auto"` shows any playing `media_player.*`; hide some with `hideMediaPlayers`.
+- **mediaPlayers**: `"auto"` shows up to three playing `media_player.*` (add Apple TVs with Home Assistant's Apple TV integration); hide some with `hideMediaPlayers`.
 
 Health check: `GET /api/health`.
 

@@ -324,8 +324,8 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
           <Check label="Fun facts" on={c.display.fun.facts} set={(v) => disp({ fun: { ...c.display.fun, facts: v } })} />
           <Check label="On this day" on={c.display.fun.history} set={(v) => disp({ fun: { ...c.display.fun, history: v } })} />
         </div>
-        <Field label="Seconds before the next one">
-          <Num value={c.display.funRotateSeconds} min={15} max={3600} set={(v) => disp({ funRotateSeconds: v })} />
+        <Field label="Minutes before the next one">
+          <Num value={Math.max(1, Math.round(c.display.funRotateSeconds / 60))} min={1} max={60} set={(v) => disp({ funRotateSeconds: v * 60 })} />
         </Field>
       </Group>
 

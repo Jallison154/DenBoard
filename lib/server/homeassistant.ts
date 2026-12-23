@@ -15,6 +15,8 @@ const KEEP_ATTRS = [
   "media_artist",
   "media_album_name",
   "media_series_title",
+  "media_season",
+  "media_episode",
   "media_content_type",
   "media_duration",
   "media_position",
@@ -73,6 +75,7 @@ export class HaClient {
   private flushTimer: NodeJS.Timeout | null = null;
   private lastPong = Date.now();
   private stopped = false;
+  private asked = new Map<number, { ok: (v: unknown) => void; no: (e: Error) => void }>();
   readonly states = new Map<string, HaEntity>();
   connected = false;
 
@@ -87,6 +90,25 @@ export class HaClient {
     this.stopped = true;
     if (this.flushTimer) clearTimeout(this.flushTimer);
     this.ws?.close();
+  }
+
+  /** Ask Home Assistant something and wait for the answer. */
+  request(msg: { type: string; [key: string]: unknown }): Promise<unknown> {
+    if (!this.connected || !this.ws) return Promise.reject(new Error("Home Assistant isn't connected"));
+    const id = this.msgId++;
+    this.ws.send(JSON.stringify({ ...msg, id }));
+    return new Promise((ok, no) => {
+      const timer = setTimeout(() => {
+        this.asked.delete(id);
+        no(new Error("Home Assistant didn't answer"));
+      }, 30_000);
+      const done = <T>(fn: (v: T) => void) => (v: T) => {
+        clearTimeout(timer);
+        this.asked.delete(id);
+        fn(v);
+      };
+      this.asked.set(id, { ok: done(ok), no: done(no) });
+    });
   }
 
   private wsUrl() {
@@ -107,7 +129,7 @@ export class HaClient {
     this.ws = ws;
 
     ws.on("message", (buf) => {
-      let msg: { type: string; id?: number; success?: boolean; result?: unknown; event?: { data?: { new_state?: RawState | null; entity_id?: string } } };
+      let msg: { type: string; id?: number; success?: boolean; result?: unknown; error?: { message?: string }; event?: { data?: { new_state?: RawState | null; entity_id?: string } } };
       try {
         msg = JSON.parse(buf.toString());
       } catch {
@@ -131,7 +153,13 @@ export class HaClient {
         case "pong":
           this.lastPong = Date.now();
           break;
-        case "result":
+        case "result": {
+          const ask = msg.id != null ? this.asked.get(msg.id) : undefined;
+          if (ask) {
+            if (msg.success) ask.ok(msg.result);
+            else ask.no(new Error(msg.error?.message ?? "Home Assistant refused"));
+            break;
+          }
           if (Array.isArray(msg.result)) {
             // get_states response: full refresh of the watched set
             this.states.clear();
@@ -140,6 +168,7 @@ export class HaClient {
             this.opts.onEntities([...this.states.values()].filter((e) => this.opts.isWatched(e.id)));
           }
           break;
+        }
         case "event": {
           const data = msg.event?.data;
           const id = data?.entity_id;
@@ -201,6 +230,7 @@ export class HaClient {
   private cleanup() {
     if (this.pingTimer) clearInterval(this.pingTimer);
     this.pingTimer = null;
+    for (const a of [...this.asked.values()]) a.no(new Error("Home Assistant disconnected"));
     this.setConnected(false);
   }
 

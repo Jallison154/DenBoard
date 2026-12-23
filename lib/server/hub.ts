@@ -256,6 +256,10 @@ class Hub {
     return base ? `${/^https?:\/\//.test(base) ? base : `http://${base}`}${pic}` : null;
   }
 
+  haRequest(msg: { type: string; [key: string]: unknown }): Promise<unknown> {
+    return this.ha ? this.ha.request(msg) : Promise.reject(new Error("Home Assistant isn't set up"));
+  }
+
   haBase(): string {
     return this.config().homeAssistant.url.replace(/\/+$/, "");
   }

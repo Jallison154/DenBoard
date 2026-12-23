@@ -517,7 +517,7 @@ h2 {
 }
 .cal-dow div {
   padding-left: 10px;
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -553,7 +553,7 @@ h2 {
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  font-size: 25px;
+  font-size: 22px;
   font-weight: 500;
 }
 .cal-num span {
@@ -750,6 +750,13 @@ h2 {
   gap: 16px;
   min-width: 0;
   animation: fade-in 0.8s ease;
+}
+.np-row {
+  display: grid;
+  gap: 24px;
+}
+.np.paused {
+  opacity: 0.6;
 }
 .np-art {
   width: 60px;
@@ -1122,6 +1129,7 @@ body.pointer {
   margin: 0;
 }
 .cam img,
+.cam video,
 .cam-wait {
   display: block;
   max-width: 95vw;
@@ -1129,11 +1137,11 @@ body.pointer {
   border-radius: 1.6vmin;
   background: #15171c;
 }
-/* Fill the width even when the camera's picture is small */
-.cam img {
+.cam img,
+.cam video {
   width: min(95vw, 149vh);
-  height: auto;
-  object-fit: contain;
+  aspect-ratio: 16 / 9; /* cameras that shoot 4:3 lose a little top and bottom */
+  object-fit: cover;
 }
 .cam-wait {
   width: min(95vw, 149vh);
@@ -1157,12 +1165,13 @@ body.pointer {
 .cam-row figure {
   position: relative;
   margin: 0;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 16 / 9;
   border-radius: 14px;
   overflow: hidden;
   background: #15171c;
 }
-.cam-row img {
+.cam-row img,
+.cam-row video {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -1179,4 +1188,17 @@ body.pointer {
   background: linear-gradient(transparent, rgba(7, 8, 11, 0.75));
   font-size: 20px;
   font-weight: 500;
+}
+.cam-row figcaption span {
+  margin-left: 0.6em;
+  font-size: 0.85em;
+  color: rgba(255, 255, 255, 0.72);
+}
+/* Must stay in the page to start playing, just not be seen yet */
+.cam video.warming,
+.cam-row video.warming {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  opacity: 0;
 }
