@@ -530,7 +530,7 @@ export function WifiCard({ wifi }: { wifi: WifiCode | null }) {
         <path d={wifi.path} fill="#fff" />
       </svg>
       <div>
-        <div className="wifi-hint">Scan for Wi-Fi</div>
+        <div className="wifi-hint">Wi-Fi</div>
         <div className="wifi-name">{wifi.name}</div>
       </div>
     </div>

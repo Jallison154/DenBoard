@@ -1337,53 +1337,38 @@ body.pointer {
 .guest-portrait {
   padding-bottom: 170px;
 }
+/* Tucked in a corner: there when you look for it, quiet when you don't */
 .wifi {
+  position: absolute;
+  top: 54px;
+  right: 54px;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 22px;
+  gap: 14px;
+  text-align: center;
+  opacity: 0.7;
 }
 .wifi svg {
   flex: none;
-  width: 130px;
+  width: 100px;
   /* No box, just a soft shade so phones can tell the squares from a bright photo */
   background: rgba(7, 8, 11, 0.4);
-  box-shadow: 0 0 22px 18px rgba(7, 8, 11, 0.4);
+  box-shadow: 0 0 16px 12px rgba(7, 8, 11, 0.4);
 }
 .wifi-hint {
-  font-size: 18px;
+  font-size: 13px;
   color: var(--muted);
 }
 .wifi-name {
-  margin-top: 2px;
-  max-width: 420px;
-  font-size: 24px;
-  font-weight: 500;
+  max-width: 150px;
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
-/* These two are full, so the code sits in their empty top corner */
-.guest-nest .wifi,
-.hotel .wifi {
-  position: absolute;
-  top: 40px;
-  right: 40px;
-  flex-direction: column;
-  gap: 20px;
-  text-align: center;
-}
-.guest-nest .wifi svg {
-  width: 115px;
-}
-.guest-nest .wifi-hint {
-  font-size: 14px;
-}
-.guest-nest .wifi-name {
-  max-width: 200px;
-  font-size: 16px;
-}
-.hotel .wifi {
-  top: 54px;
-  right: 64px;
+/* The weather has the top corner here */
+.guest-landscape .wifi {
+  top: auto;
+  bottom: 54px;
 }
 .guest-landscape {
   gap: 26px;
