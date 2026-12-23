@@ -36,7 +36,8 @@ as small dots. Everything is readable from 6–10 ft.
 
 Add `?guest=1` to any screen to force guest mode, or toggle the HA entity
 `input_boolean.denboard_guest_mode`. Guests get their own layout: time, date, weather, a joke,
-and whichever cameras and calendars are turned on under **Guests** in settings. V1 URLs (`/portrait/home`, `/tv/home`,
+and whichever cameras and calendars are turned on under **Guests** in settings. Add your guest Wi-Fi there
+and guest screens show a small QR code to join it. V1 URLs (`/portrait/home`, `/tv/home`,
 `/nest/home`) redirect to the new ones.
 
 ## Settings

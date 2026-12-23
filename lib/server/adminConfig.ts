@@ -5,7 +5,7 @@ import type { AdminConfig, HouseTileKind } from "../types";
 import { HOLIDAYS } from "../holidays";
 import { CONFIG_PATH, DEFAULT_ALERT_STATES, loadConfig, type DenBoardConfig, isVehicle } from "./config";
 
-/** What the settings page may see: everything except calendar links, which are private. */
+/** What the settings page may see: everything except calendar links and the Wi-Fi password, which are private. */
 export function toAdminConfig(c: DenBoardConfig): AdminConfig {
   return {
     location: c.location,
@@ -35,7 +35,8 @@ export function toAdminConfig(c: DenBoardConfig): AdminConfig {
       cameraSeconds: c.homeAssistant.cameraSeconds
     },
     display: c.display,
-    background: c.background
+    background: c.background,
+    wifi: { ...c.wifi, password: "", hasPassword: !!c.wifi.password }
   };
 }
 
@@ -65,6 +66,19 @@ const clock = (v: unknown, what: string) => {
   return s;
 };
 const list = (v: unknown): any[] => (Array.isArray(v) ? v.slice(0, 100) : []);
+
+function wifi(w: AdminConfig["wifi"] | undefined, old: DenBoardConfig["wifi"]): DenBoardConfig["wifi"] {
+  if (!w) return old;
+  // Not trimmed: spaces can be part of a name or password
+  const name = typeof w.name === "string" ? w.name : "";
+  if (!name.trim()) return { show: !!w.show, name: "", password: "", open: false };
+  if (new TextEncoder().encode(name).length > 32) fail("The Wi-Fi name is too long. Networks allow 32 characters.");
+  if (w.open) return { show: !!w.show, name, password: "", open: true };
+  // A blank password means "keep the saved one"; with none saved yet, the code waits for it
+  const password = (typeof w.password === "string" && w.password) || old.password;
+  if (password && (password.length < 8 || password.length > 64)) fail("The Wi-Fi password should be 8 to 63 characters.");
+  return { show: !!w.show, name, password, open: false };
+}
 
 /** Checks what the settings page sent and folds it into the current config. */
 export function mergeAdminConfig(input: AdminConfig, current: DenBoardConfig): DenBoardConfig {
@@ -151,7 +165,8 @@ export function mergeAdminConfig(input: AdminConfig, current: DenBoardConfig): D
       followSun: !!bg.followSun,
       minutes: number(bg.minutes, "Minutes per photo", 5, 1440),
       brightness: number(bg.brightness, "Photo brightness", 0.2, 0.8)
-    }
+    },
+    wifi: wifi(input.wifi, current.wifi)
   };
 }
 

@@ -108,12 +108,16 @@ export type HaSlice = {
   entities: Record<string, HaEntity>;
 };
 
+/** A Wi-Fi QR code: the network name, squares per side, and an SVG path of the dark ones */
+export type WifiCode = { name: string; size: number; path: string };
+
 export type DisplayConfigPublic = {
   timezone: string;
   locationName: string;
   lat: number;
   lon: number;
   guestWelcome: string;
+  guestWifi: WifiCode | null;
   /** Calendar ids that guest screens may show */
   guestCalendars: string[];
   calendar: { gridMode: "rolling" | "month"; weeks: number; weekStartsOn: 0 | 1 };
@@ -207,6 +211,8 @@ export type AdminConfig = {
     fun: { jokes: boolean; facts: boolean; history: boolean };
   };
   background: BackgroundConfig;
+  /** password is always blank when read; send one only to replace the saved one */
+  wifi: { show: boolean; name: string; password: string; hasPassword: boolean; open: boolean };
 };
 
 export type BackgroundConfig = {

@@ -21,6 +21,7 @@ import {
   TodayList,
   WeatherNow,
   WeekForecast,
+  WifiCard,
   attentionItems,
   nowPlaying
 } from "./panels";
@@ -269,6 +270,7 @@ function Hotel({ state, now, minuteNow, guest }: Omit<ViewProps, "tiles"> & { gu
         </Swap>
         {guest && <div className="h-welcome">{c.guestWelcome}</div>}
       </div>
+      {guest && <WifiCard wifi={c.guestWifi} />}
       <AttentionBar items={attentionItems(state, minuteNow, guest)} />
       <div className="gap" />
       <div className="h-main">
@@ -356,6 +358,7 @@ function Guest({ state, now, minuteNow, tiles, layout }: ViewProps & { layout: E
       </header>
       <AttentionBar items={attentionItems(state, minuteNow, true)} />
       <div className="g-welcome">{c.guestWelcome}</div>
+      <WifiCard wifi={c.guestWifi} />
       <div className="gap" />
       {plans && !small && (
         <section>
@@ -365,7 +368,7 @@ function Guest({ state, now, minuteNow, tiles, layout }: ViewProps & { layout: E
       )}
       {!small && <WeekForecast weather={state.weather} days={6} animate={c.weatherMotion} />}
       {jokes.length > 0 && <FunCard items={jokes} rotateSeconds={c.funRotateSeconds} scale={0.7} />}
-      <CameraRow cameras={cameras} on={tiles} feature={layout === "portrait"} />
+      <CameraRow cameras={cameras} on={tiles} />
     </div>
   );
 }

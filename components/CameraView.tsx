@@ -100,11 +100,11 @@ function CameraTile({ entity, name, on }: { entity: string; name: string; on: bo
 }
 
 /** The cameras, side by side or stacked. Off while one is shown large, so the TV plays one video. */
-export function CameraRow({ cameras, stacked, feature, on }: { cameras: { entity: string; name: string }[]; stacked?: boolean; /** two across, with an odd one out shown large */ feature?: boolean; on: boolean }) {
+export function CameraRow({ cameras, stacked, on }: { cameras: { entity: string; name: string }[]; stacked?: boolean; on: boolean }) {
   if (!cameras.length) return null;
   const shown = cameras.slice(0, 4);
   return (
-    <section className={`cam-row ${feature ? `feature ${shown.length % 2 ? "odd" : ""}` : ""}`} style={stacked || feature ? undefined : { gridTemplateColumns: `repeat(${Math.max(3, shown.length)}, minmax(0, 1fr))` }}>
+    <section className="cam-row" style={stacked ? undefined : { gridTemplateColumns: `repeat(${Math.max(3, shown.length)}, minmax(0, 1fr))` }}>
       {shown.map((c) => (
         <CameraTile key={c.entity} entity={c.entity} name={c.name} on={on} />
       ))}

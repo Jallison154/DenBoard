@@ -4,7 +4,7 @@ import { useRef, useEffect, useMemo, useState } from "react";
 import { DateTime } from "luxon";
 import { radarView } from "@/lib/radar";
 import { Reveal, RevealList, Swap } from "./Fade";
-import type { CalEvent, FunItem, HaEntity, RadarSlice, Snapshot, WeatherSlice } from "@/lib/types";
+import type { CalEvent, FunItem, HaEntity, RadarSlice, Snapshot, WeatherSlice, WifiCode } from "@/lib/types";
 import { eventEnd, eventStart, fmtTime, greeting, humanDuration, onDay } from "@/lib/time";
 import { WeatherIcon } from "./WeatherIcon";
 import { Icon } from "./Icon";
@@ -520,6 +520,22 @@ export function NowPlaying({ players }: { players: HaEntity[] }) {
 /* ──────────────────────────── Fun ─────────────────────────────── */
 
 const FUN_LABEL: Record<FunItem["kind"], string> = { joke: "Dad joke", fact: "Did you know", history: "On this day" };
+
+/** A small code guests scan to join the Wi-Fi: white on whatever is behind it. */
+export function WifiCard({ wifi }: { wifi: WifiCode | null }) {
+  if (!wifi) return null;
+  return (
+    <div className="wifi">
+      <svg viewBox={`0 0 ${wifi.size} ${wifi.size}`} shapeRendering="crispEdges" role="img" aria-label={`QR code to join ${wifi.name}`}>
+        <path d={wifi.path} fill="#fff" />
+      </svg>
+      <div>
+        <div className="wifi-hint">Scan for Wi-Fi</div>
+        <div className="wifi-name">{wifi.name}</div>
+      </div>
+    </div>
+  );
+}
 
 export function FunCard({ items, rotateSeconds, scale = 1 }: { items: FunItem[]; rotateSeconds: number; scale?: number }) {
   // Turns come from the clock, so every TV changes together and a reload doesn't skip ahead

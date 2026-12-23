@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { wifiCode } from "./wifi";
 import type { BackgroundConfig, DisplayConfigPublic, HouseConfigPublic, HouseTileKind } from "../types";
 
 /**
@@ -18,6 +19,9 @@ export type CalendarSourceConfig = {
   /** Shown on guest screens (e.g. a holidays calendar). Default false. */
   guestVisible?: boolean;
 };
+
+/** The network guests join by scanning. open: it has no password. */
+export type WifiConfig = { show: boolean; name: string; password: string; open: boolean };
 
 export type DenBoardConfig = {
   location: {
@@ -66,6 +70,7 @@ export type DenBoardConfig = {
     fun: { jokes: boolean; facts: boolean; history: boolean };
   };
   background: BackgroundConfig;
+  wifi: WifiConfig;
 };
 
 export const CONFIG_PATH =
@@ -127,7 +132,8 @@ export function defaultConfig(): DenBoardConfig {
       funRotateSeconds: 3600,
       fun: { jokes: true, facts: true, history: true }
     },
-    background: { enabled: true, keywords: ["mountains"], holidays: true, skipHolidays: [], followSun: true, minutes: 30, brightness: 0.55 }
+    background: { enabled: true, keywords: ["mountains"], holidays: true, skipHolidays: [], followSun: true, minutes: 30, brightness: 0.55 },
+    wifi: { show: true, name: "", password: "", open: false }
   };
 }
 
@@ -210,7 +216,8 @@ function merge(raw: Partial<DenBoardConfig>): DenBoardConfig {
       ...((raw.display?.funRotateSeconds ?? 75) === 75 && { funRotateSeconds: d.display.funRotateSeconds }),
       fun: { ...d.display.fun, ...raw.display?.fun }
     },
-    background: { ...d.background, ...raw.background }
+    background: { ...d.background, ...raw.background },
+    wifi: { ...d.wifi, ...raw.wifi }
   };
 }
 
@@ -271,6 +278,7 @@ export function toPublicConfig(c: DenBoardConfig): DisplayConfigPublic {
     lat: c.location.lat,
     lon: c.location.lon,
     guestWelcome: c.display.guestWelcome,
+    guestWifi: wifiCode(c.wifi),
     guestCalendars: c.calendars.filter((x) => x.guestVisible).map((x) => x.id),
     calendar: {
       gridMode: c.calendar.gridMode,

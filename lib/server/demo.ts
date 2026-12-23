@@ -107,6 +107,7 @@ export function demoHouseConfig(config: DenBoardConfig): DenBoardConfig {
   if (config.homeAssistant.people.length || config.homeAssistant.tiles.length) return config;
   return {
     ...config,
+    wifi: config.wifi.name ? config.wifi : { show: true, name: "Sample Guest", password: "sample-only", open: false },
     homeAssistant: {
       ...config.homeAssistant,
       cameras: config.homeAssistant.cameras.length ? config.homeAssistant.cameras : [{ entity: "camera.front_yard", name: "Front Yard" }, { entity: "camera.driveway", name: "Driveway" }, { entity: "camera.backyard", name: "Backyard" }],

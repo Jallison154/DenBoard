@@ -242,6 +242,7 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
   const loc = (p: Partial<AdminConfig["location"]>) => edit({ location: { ...c.location, ...p } });
   const ha = (p: Partial<AdminConfig["homeAssistant"]>) => edit({ homeAssistant: { ...c.homeAssistant, ...p } });
   const disp = (p: Partial<AdminConfig["display"]>) => edit({ display: { ...c.display, ...p } });
+  const wifi = (p: Partial<AdminConfig["wifi"]>) => edit({ wifi: { ...c.wifi, ...p } });
   const back = (p: Partial<AdminConfig["background"]>) => edit({ background: { ...c.background, ...p } });
   const at = <T,>(list: T[], i: number, p: Partial<T>) => list.map((x, j) => (j === i ? { ...x, ...p } : x));
   const without = <T,>(list: T[], i: number) => list.filter((_, j) => j !== i);
@@ -529,6 +530,26 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
         <Field label="Welcome message in guest mode">
           <input required maxLength={120} value={c.display.guestWelcome} onChange={(e) => disp({ guestWelcome: e.target.value })} />
         </Field>
+      </Group>
+      <Group title="Guest Wi-Fi">
+        <p className="a-hint">Guest screens show a small code that phones scan to join. Anyone who can see the screen can join, so a separate guest network is best.</p>
+        <Check label="Show the Wi-Fi code" on={c.wifi.show} set={(v) => wifi({ show: v })} />
+        {c.wifi.show && (
+          <>
+            <div className="a-cols">
+              <Field label="Network name, exactly as it appears">
+                <input value={c.wifi.name} autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(e) => wifi({ name: e.target.value })} />
+              </Field>
+              {!c.wifi.open && (
+                <Field label="Password">
+                  <input type="password" autoComplete="new-password" maxLength={64} placeholder={c.wifi.hasPassword ? "Saved. Type to replace it" : ""} value={c.wifi.password} onChange={(e) => wifi({ password: e.target.value })} />
+                </Field>
+              )}
+            </div>
+            {c.wifi.name && !c.wifi.open && !c.wifi.hasPassword && !c.wifi.password && <p className="a-hint">Add the password and the code appears on guest screens.</p>}
+            <Check label="This network has no password" on={c.wifi.open} set={(v) => wifi({ open: v })} />
+          </>
+        )}
       </Group>
       <Group title="What guests can see">
         <p className="a-hint">Guests always see the time, weather and jokes. Everything here stays private until you turn it on.</p>

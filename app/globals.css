@@ -1333,13 +1333,57 @@ body.pointer {
 .guest .fun-punch {
   display: block;
 }
-.cam-row.feature {
-  width: 72%;
-  margin: 0 auto;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+/* Lifted a little: the TV often hangs right above a cabinet with things on it */
+.guest-portrait {
+  padding-bottom: 170px;
 }
-.cam-row.feature.odd figure:first-child {
-  grid-column: 1 / -1;
+.wifi {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+}
+.wifi svg {
+  flex: none;
+  width: 130px;
+  /* No box, just a soft shade so phones can tell the squares from a bright photo */
+  background: rgba(7, 8, 11, 0.4);
+  box-shadow: 0 0 22px 18px rgba(7, 8, 11, 0.4);
+}
+.wifi-hint {
+  font-size: 18px;
+  color: var(--muted);
+}
+.wifi-name {
+  margin-top: 2px;
+  max-width: 420px;
+  font-size: 24px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+/* These two are full, so the code sits in their empty top corner */
+.guest-nest .wifi,
+.hotel .wifi {
+  position: absolute;
+  top: 40px;
+  right: 40px;
+  flex-direction: column;
+  gap: 20px;
+  text-align: center;
+}
+.guest-nest .wifi svg {
+  width: 115px;
+}
+.guest-nest .wifi-hint {
+  font-size: 14px;
+}
+.guest-nest .wifi-name {
+  max-width: 200px;
+  font-size: 16px;
+}
+.hotel .wifi {
+  top: 54px;
+  right: 64px;
 }
 .guest-landscape {
   gap: 26px;
