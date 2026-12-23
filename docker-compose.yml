@@ -3,10 +3,12 @@ services:
     build: .
     container_name: denboard
     ports:
-      - "${PORT:-3000}:3000"
+      # BIND_IP ties DenBoard to one address when the Docker host has several.
+      - "${BIND_IP:-0.0.0.0}:${PORT:-3000}:3000"
     volumes:
       # data/denboard.json (config, hot-reloaded) lives here. A V1 data/settings.json is imported on first run.
-      - ./data:/app/data
+      # For a Portainer Git stack, set DATA_DIR to a full host path (writable by uid 1000).
+      - ${DATA_DIR:-./data}:/app/data
     restart: unless-stopped
     env_file:
       - path: .env
