@@ -14,6 +14,9 @@ const many = (n: number, f: (i: number) => React.CSSProperties) => Array.from({ 
 const puff = (size: string, at: string, strength: number) => `radial-gradient(${size} at ${at}, rgba(223, 231, 245, ${strength}), transparent)`;
 const CLOUD = [puff("30% 46%", "32% 54%", 0.9), puff("26% 44%", "52% 46%", 1), puff("24% 38%", "70% 58%", 0.85), puff("46% 26%", "50% 70%", 0.7)].join(", ");
 
+/** Clouds from top to bottom: full strength up by the clock, fainter behind the calendar and lists */
+const CALM = [1, 0.75, 0.5, 0.5, 0.5];
+
 /**
  * The weather right now, across the whole screen behind the text: falling snow or rain, drifting
  * cloud or fog, stars, sun glow.
@@ -43,7 +46,7 @@ export const WeatherFx = memo(function WeatherFx({ kind, isDay, on = true }: { k
             top: kind === "fog" ? `${8 + i * 18}%` : `${-6 + i * 19 + rand(i, 1) * 8}%`,
             width: kind === "fog" ? "150vmax" : `${60 + rand(i, 3) * 35}vmax`,
             height: kind === "fog" ? "34vmin" : `${34 + rand(i, 4) * 14}vmin`,
-            opacity: kind === "fog" ? 0.34 : kind === "cloudy" ? 0.27 : 0.2,
+            opacity: (kind === "fog" ? 0.34 : kind === "cloudy" ? 0.27 : 0.2) * (CALM[i] ?? 0.5),
             background: kind === "fog" ? "radial-gradient(closest-side, #dfe7f5, transparent)" : CLOUD,
             // Evenly staggered, so some are always crossing the screen
             animation: `fx-drift ${time}s linear ${-((i * 0.618 + 0.35) % 1) * time}s infinite`

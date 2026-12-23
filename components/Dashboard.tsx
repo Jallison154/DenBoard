@@ -343,7 +343,7 @@ function Guest({ state, now, minuteNow, tiles, layout }: ViewProps & { layout: E
   const plans = events.some((e) => onDay(e, today, c.timezone) && (e.allDay || eventEnd(e, c.timezone) > minuteNow));
   const jokes = state.fun?.items.filter((x) => x.kind === "joke") ?? [];
   const cameras = small ? [] : c.house.cameras.filter((x) => x.guestVisible);
-  const sizes = { portrait: [250, 104], landscape: [190, 84], nest: [150, 64] }[layout];
+  const sizes = { portrait: [175, 74], landscape: [140, 62], nest: [120, 50] }[layout];
 
   return (
     <div className={`layout guest guest-${layout}`}>
@@ -364,7 +364,7 @@ function Guest({ state, now, minuteNow, tiles, layout }: ViewProps & { layout: E
         </section>
       )}
       {!small && <WeekForecast weather={state.weather} days={6} animate={c.weatherMotion} />}
-      {jokes.length > 0 && <FunCard items={jokes} rotateSeconds={c.funRotateSeconds} scale={small ? 0.8 : 1} />}
+      {jokes.length > 0 && <FunCard items={jokes} rotateSeconds={c.funRotateSeconds} scale={0.7} />}
       <CameraRow cameras={cameras} on={tiles} feature={layout === "portrait"} />
     </div>
   );

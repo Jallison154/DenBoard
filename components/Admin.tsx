@@ -68,7 +68,17 @@ function backPath() {
   return `${basePath}${["/", "/landscape", "/hotel", "/nest"].includes(from) ? from : "/"}`;
 }
 
-const VIEW_NAMES: Record<NonNullable<ScreenSetup["view"]>, string> = { portrait: "Portrait TV", landscape: "Landscape TV", hotel: "Hotel (landscape)", nest: "Small screen" };
+const VIEWS: [NonNullable<ScreenSetup["view"]>, string][] = [
+  ["portrait", "Portrait"],
+  ["landscape", "Landscape"],
+  ["hotel", "Hotel"],
+  ["nest", "Small screen"]
+];
+const GUEST: [ScreenSetup["guest"], string][] = [
+  ["auto", "Follow Home Assistant"],
+  ["on", "Always on"],
+  ["off", "Always off"]
+];
 
 /** Every open dashboard, live. Changes here happen at once, without Save. */
 function ScreenList({ cameras }: { cameras: AdminState["cameras"] }) {
@@ -89,62 +99,100 @@ function ScreenList({ cameras }: { cameras: AdminState["cameras"] }) {
     setError(status === 200 ? "" : data.error);
   };
 
+  const here = useThisScreen();
+  const on = screens?.filter((s) => s.online) ?? [];
+  const off = screens?.filter((s) => !s.online) ?? [];
+  const card = (s: ScreenInfo) => <ScreenCard key={s.id} screen={s} here={s.id === here} cameras={cameras} send={(patch) => send(s.id, patch)} />;
+
   return (
-    <Group title="Your screens" status="Changes here are instant">
-      {error && <p className="a-error">{error}</p>}
-      {screens?.length === 0 && <p className="a-hint">No screens are open. Open the dashboard on a TV and it appears here.</p>}
-      {screens?.map((s) => (
-        <div className="a-item" key={s.id}>
-          <div className="a-row">
-            <span className={`a-dot ${s.online ? "on" : ""}`} />
-            <ScreenName screen={s} save={(name) => send(s.id, { name })} />
-            {s.online ? (
-              <button type="button" className="a-add" onClick={() => send(s.id, { identify: true })}>
-                Which one?
-              </button>
-            ) : (
-              <Remove what={s.name || "screen"} onClick={() => send(s.id, { forget: true })} />
-            )}
-          </div>
-          <div className="a-cols">
-            <Field label="View">
-              <select value={s.view ?? ""} onChange={(e) => send(s.id, { view: e.target.value || null })}>
-                <option value="">{s.address ? `From its address (${VIEW_NAMES[s.address]})` : "From its address"}</option>
-                {Object.entries(VIEW_NAMES).map(([k, name]) => (
-                  <option key={k} value={k}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Guest mode">
-              <select value={s.guest} onChange={(e) => send(s.id, { guest: e.target.value })}>
-                <option value="auto">Follow Home Assistant</option>
-                <option value="on">Always on</option>
-                <option value="off">Always off</option>
-              </select>
-            </Field>
-          </div>
-          {cameras.length > 0 && (
-            <div className="a-row">
-              {s.online && (
-                <>
-                  {cameras.map((x) => (
-                    <button key={x.entity} type="button" className="a-pill" onClick={() => send(s.id, { camera: x.entity })}>
-                      Show {x.name}
-                    </button>
-                  ))}
-                  <button type="button" className="a-add" onClick={() => send(s.id, { camera: null })}>
-                    Hide camera
+    <>
+      <Group title={on.length ? `Connected now (${on.length})` : "Connected now"} status="Changes here are instant">
+        {error && <p className="a-error">{error}</p>}
+        {screens && !on.length && <p className="a-hint">No screens are open. Open the dashboard on a TV and it appears here.</p>}
+        {on.map(card)}
+      </Group>
+      {off.length > 0 && (
+        <Group title="Not connected" status="Changes apply when they come back">
+          {off.map(card)}
+        </Group>
+      )}
+    </>
+  );
+}
+
+/** The id this browser uses when it shows the dashboard, to point it out in the list. */
+function useThisScreen() {
+  const [id, setId] = useState("");
+  useEffect(() => {
+    try {
+      setId(localStorage.getItem("denboard-screen") ?? "");
+    } catch {
+      /* storage blocked: nothing to point out */
+    }
+  }, []);
+  return id;
+}
+
+function ScreenCard({ screen: s, here, cameras, send }: { screen: ScreenInfo; here: boolean; cameras: AdminState["cameras"]; send: (patch: object) => void }) {
+  const view = s.view ?? s.address;
+  const showing = VIEWS.find(([v]) => v === view)?.[1];
+  const [w, h] = s.size.split("x").map(Number);
+  const about = [showing && (s.online ? `Showing ${showing}` : `Set to ${showing}`), w && h && `${w} \u00d7 ${h}`, here && "This browser"].filter(Boolean).join(" \u00b7 ");
+  return (
+    <div className="a-item a-screen">
+      <div className="a-row">
+        <span className={`a-shape ${s.online ? "on" : ""} ${(w && h ? h > w : view === "portrait") ? "tall" : ""}`} aria-hidden />
+        <div className="grow">
+          <ScreenName screen={s} save={(name) => send({ name })} />
+          {about && <p className="a-hint">{about}</p>}
+        </div>
+        {s.online ? (
+          <button type="button" className="a-pill" onClick={() => send({ identify: true })}>
+            Which one?
+          </button>
+        ) : (
+          <Remove what={s.name || "screen"} onClick={() => send({ forget: true })} />
+        )}
+      </div>
+      <Choice label="View" options={VIEWS} value={view} set={(v) => send({ view: v })} />
+      <Choice label="Guest mode" options={GUEST} value={s.guest} set={(guest) => send({ guest })} />
+      {cameras.length > 0 && (
+        <>
+          {s.online && (
+            <div className="a-field">
+              <span>Show a camera now</span>
+              <div className="a-chips">
+                {cameras.map((x) => (
+                  <button key={x.entity} type="button" onClick={() => send({ camera: x.entity })}>
+                    {x.name}
                   </button>
-                </>
-              )}
-              <Check label="Camera pop-ups" on={s.popups} set={(v) => send(s.id, { popups: v })} />
+                ))}
+                <button type="button" className="plain" onClick={() => send({ camera: null })}>
+                  Hide camera
+                </button>
+              </div>
             </div>
           )}
-        </div>
-      ))}
-    </Group>
+          <Check label="Let cameras pop up by themselves" on={s.popups} set={(v) => send({ popups: v })} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** A few choices side by side, so the current one shows and changing it is one click. */
+function Choice<T extends string>({ label, options, value, set }: { label: string; options: [T, string][]; value: T | null; set: (v: T) => void }) {
+  return (
+    <div className="a-field" role="group" aria-label={label}>
+      <span>{label}</span>
+      <div className="a-chips">
+        {options.map(([v, name]) => (
+          <button key={v} type="button" aria-pressed={v === value} onClick={() => v !== value && set(v)}>
+            {name}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -154,10 +202,9 @@ function ScreenName({ screen, save }: { screen: ScreenInfo; save: (name: string)
   const done = () => name.trim() !== screen.name && save(name);
   return (
     <input
-      className="grow"
       aria-label="Screen name"
       maxLength={40}
-      placeholder={screen.size ? `Name this screen (${screen.size.replace("x", " × ")})` : "Name this screen"}
+      placeholder="Name this screen"
       value={name}
       onChange={(e) => setName(e.target.value)}
       onBlur={done}

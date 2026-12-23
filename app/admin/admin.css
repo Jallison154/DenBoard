@@ -157,7 +157,8 @@ div[data-tab] > .a-group:first-child {
 .a-row > select {
   width: auto;
 }
-.a-row > .grow {
+.a-row > .grow,
+.a-screen .grow {
   flex: 1 1 170px;
   min-width: 0;
 }
@@ -286,15 +287,44 @@ div[data-tab] > .a-group:first-child {
 .a-save .bad {
   color: #ffb3b3;
 }
-.a-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  flex: none;
-  background: rgba(255, 255, 255, 0.25);
+.a-screen {
+  gap: 16px;
+  padding-bottom: 24px;
 }
-.a-dot.on {
-  background: var(--good);
+.a-screen:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.a-screen .a-row {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  column-gap: 16px;
+}
+.a-screen .a-pill {
+  flex: none;
+  white-space: nowrap;
+}
+.a-screen .grow .a-hint {
+  margin-top: 6px;
+  font-size: 14px;
+}
+/* A little TV, standing or lying down like the real one; green when connected */
+.a-shape {
+  flex: none;
+  width: 44px;
+  height: 27px;
+  margin: 8px 0;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-radius: 5px;
+}
+.a-shape.tall {
+  width: 27px;
+  height: 44px;
+  margin: 0 8px;
+}
+.a-shape.on {
+  border-color: var(--good);
+  background: rgba(111, 211, 160, 0.16);
 }
 .a-chips {
   display: flex;
@@ -306,6 +336,9 @@ div[data-tab] > .a-group:first-child {
   border-radius: 22px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   color: var(--muted);
+}
+.admin .a-chips .plain {
+  border-color: transparent;
 }
 .admin .a-chips button[aria-pressed="true"] {
   background: rgba(138, 180, 255, 0.16);
