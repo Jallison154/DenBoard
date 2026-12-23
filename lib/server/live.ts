@@ -11,6 +11,8 @@ type Entry = { seq: number; part: number; whole: boolean; uri: string; key: bool
 type Viewer = { send: (chunk: Uint8Array) => void; end: () => void };
 
 export class LiveUnavailable extends Error {}
+/** Home Assistant can't pass this camera on; screens have to call it directly. */
+export class NeedsWebRtc extends Error {}
 
 const feeds = new Map<string, Feed>();
 
@@ -42,7 +44,7 @@ class Feed {
     this.ready.catch(() => {});
     void this.run(up)
       .catch((err) => {
-        console.warn(`[denboard] live ${entity}:`, String(err));
+        if (!(err instanceof NeedsWebRtc)) console.warn(`[denboard] live ${entity}:`, String(err));
         down(err);
       })
       .finally(() => {
@@ -60,6 +62,9 @@ class Feed {
 
   private async run(up: (v: { codecs: string; init: Uint8Array }) => void) {
     const hub = getHub();
+    const can = (await hub.haRequest({ type: "camera/capabilities", entity_id: this.entity }).catch(() => null)) as { frontend_stream_types?: string[] } | null;
+    const kinds = can?.frontend_stream_types ?? [];
+    if (kinds.includes("web_rtc") && !kinds.includes("hls")) throw new NeedsWebRtc();
     const { url } = (await hub.haRequest({ type: "camera/stream", entity_id: this.entity, format: "hls" })) as { url: string };
     const base = hub.haBase();
     const master = new URL(url, /^https?:\/\//i.test(base) ? base : `http://${base}`);

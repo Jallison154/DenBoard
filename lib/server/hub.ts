@@ -252,6 +252,10 @@ class Hub {
     return this.ha ? this.ha.request(msg) : Promise.reject(new Error("Home Assistant isn't set up"));
   }
 
+  haSubscribe(msg: { type: string; [key: string]: unknown }, event: (e: unknown) => void, end: () => void): Promise<() => void> {
+    return this.ha ? this.ha.subscribe(msg, event, end) : Promise.reject(new Error("Home Assistant isn't set up"));
+  }
+
   haBase(): string {
     return this.config().homeAssistant.url.replace(/\/+$/, "");
   }

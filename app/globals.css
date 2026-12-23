@@ -1388,7 +1388,8 @@ body.pointer {
   justify-content: center;
 }
 .guest-landscape .cam-row figure {
-  flex: 0 1 380px;
+  /* Leaves the corner free for the Wi-Fi code with four of them */
+  flex: 0 1 350px;
 }
 .guest-nest {
   padding: 40px 51px;

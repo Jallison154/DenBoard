@@ -70,7 +70,7 @@ Add your cameras to Home Assistant (a Generic Camera with the
 camera's or Scrypted's RTSP address as the stream source), then pick them under Settings → Home Assistant → Cameras. Up to four show along
 the bottom of the portrait view and down the right side of the landscape view. "Show" puts one on a TV for five
 minutes; a doorbell or motion sensor can pop one up on its own. TVs play live video
-(H.264; H.265 only where the TV supports it) and fall back to snapshots when they can't. With no login, anyone on your network can view the cameras you add.
+(H.264; H.265 only where the TV supports it) and fall back to snapshots when they can't. Cameras that Home Assistant only offers over WebRTC (such as Wyze) work too. With no login, anyone on your network can view the cameras you add.
 
 ## Setup
 

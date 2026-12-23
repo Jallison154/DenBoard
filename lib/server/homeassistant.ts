@@ -76,6 +76,7 @@ export class HaClient {
   private lastPong = Date.now();
   private stopped = false;
   private asked = new Map<number, { ok: (v: unknown) => void; no: (e: Error) => void }>();
+  private subs = new Map<number, { event: (e: unknown) => void; end: () => void }>();
   readonly states = new Map<string, HaEntity>();
   connected = false;
 
@@ -93,9 +94,8 @@ export class HaClient {
   }
 
   /** Ask Home Assistant something and wait for the answer. */
-  request(msg: { type: string; [key: string]: unknown }): Promise<unknown> {
+  request(msg: { type: string; [key: string]: unknown }, id = this.msgId++): Promise<unknown> {
     if (!this.connected || !this.ws) return Promise.reject(new Error("Home Assistant isn't connected"));
-    const id = this.msgId++;
     this.ws.send(JSON.stringify({ ...msg, id }));
     return new Promise((ok, no) => {
       const timer = setTimeout(() => {
@@ -109,6 +109,21 @@ export class HaClient {
       };
       this.asked.set(id, { ok: done(ok), no: done(no) });
     });
+  }
+
+  /** Ask for something that keeps sending messages. Returns a way to stop; `end` fires if the connection drops. */
+  async subscribe(msg: { type: string; [key: string]: unknown }, event: (e: unknown) => void, end: () => void): Promise<() => void> {
+    const id = this.msgId++;
+    this.subs.set(id, { event, end });
+    try {
+      await this.request(msg, id);
+    } catch (err) {
+      this.subs.delete(id);
+      throw err;
+    }
+    return () => {
+      if (this.subs.delete(id)) this.request({ type: "unsubscribe_events", subscription: id }).catch(() => {});
+    };
   }
 
   private wsUrl() {
@@ -170,6 +185,11 @@ export class HaClient {
           break;
         }
         case "event": {
+          const sub = msg.id != null ? this.subs.get(msg.id) : undefined;
+          if (sub) {
+            sub.event(msg.event);
+            break;
+          }
           const data = msg.event?.data;
           const id = data?.entity_id;
           if (!id) return;
@@ -231,6 +251,9 @@ export class HaClient {
     if (this.pingTimer) clearInterval(this.pingTimer);
     this.pingTimer = null;
     for (const a of [...this.asked.values()]) a.no(new Error("Home Assistant disconnected"));
+    const subs = [...this.subs.values()];
+    this.subs.clear();
+    for (const s of subs) s.end();
     this.setConnected(false);
   }
 

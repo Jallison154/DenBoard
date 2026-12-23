@@ -65,7 +65,7 @@ export function CameraView({ show, on, close }: { show: CameraShow; /** false wh
     return () => window.removeEventListener("keydown", key);
   }, [close]);
 
-  const note = live ? "" : failed ? (src ? "Picture paused, reconnecting" : "Camera isn\u2019t answering") : status === "failed" ? "Snapshots" : "Starting live video";
+  const note = live ? "" : failed && status === "failed" ? (src ? "Picture paused, reconnecting" : "Camera isn\u2019t answering") : status === "failed" ? "Snapshots" : "Starting live video";
   return (
     <div className={`cam swap ${on ? "" : "off"}`} role="dialog" aria-label={`${show.name} camera`} onClick={close}>
       <figure>
@@ -93,7 +93,7 @@ function CameraTile({ entity, name, on }: { entity: string; name: string; on: bo
       <video ref={video} className={live ? "" : "warming"} muted playsInline />
       <figcaption>
         {name}
-        {!live && (failed ? <span>offline</span> : status === "failed" && <span>snapshots</span>)}
+        {!live && (status === "starting" ? !src && <span>connecting</span> : <span>{failed ? "offline" : "snapshots"}</span>)}
       </figcaption>
     </figure>
   );

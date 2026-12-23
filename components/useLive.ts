@@ -13,6 +13,9 @@ const once = (t: EventTarget, name: string, signal: AbortSignal) =>
 /** This browser can't play this camera; no point trying again. */
 class Unplayable extends Error {}
 
+/** Cameras that turned out to need a direct call */
+const direct = new Set<string>();
+
 /**
  * Plays a camera's live video in the given <video>. "failed" means snapshots should stand in;
  * it keeps retrying in the background, less and less often.
@@ -64,9 +67,14 @@ export function useLive(video: RefObject<HTMLVideoElement | null>, entity: strin
 
 async function play(video: HTMLVideoElement, entity: string, stop: AbortController, live: () => void) {
   const { signal } = stop;
+  if (direct.has(entity)) return call(video, entity, stop, live);
   if (typeof MediaSource === "undefined") throw new Unplayable();
   const res = await fetch(`${basePath}/api/ha/live?entity=${entity}`, { signal, cache: "no-store" });
   if (res.status === 501) throw new Unplayable();
+  if (res.status === 415) {
+    direct.add(entity);
+    return call(video, entity, stop, live);
+  }
   if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
   const type = `video/mp4; codecs="${res.headers.get("x-codecs")}"`;
   if (!MediaSource.isTypeSupported(type)) {
@@ -76,17 +84,9 @@ async function play(video: HTMLVideoElement, entity: string, stop: AbortControll
 
   const source = new MediaSource();
   const url = URL.createObjectURL(source);
-  let last = -1;
-  let movedAt = Date.now();
   const failed = () => stop.abort();
   video.addEventListener("error", failed);
-  const watchdog = setInterval(() => {
-    if (video.currentTime !== last) {
-      if (last >= 0 && video.currentTime > last) live();
-      last = video.currentTime;
-      movedAt = Date.now();
-    } else if (Date.now() - movedAt > 15_000) stop.abort(); // frozen
-  }, 500);
+  const unwatch = watchFrames(video, stop, live, 15_000);
 
   try {
     const opened = once(source, "sourceopen", signal);
@@ -113,11 +113,98 @@ async function play(video: HTMLVideoElement, entity: string, stop: AbortControll
       }
     }
   } finally {
-    clearInterval(watchdog);
+    unwatch();
     video.removeEventListener("error", failed);
     stop.abort();
     video.removeAttribute("src");
     video.load(); // hands the TV's video decoder back
     URL.revokeObjectURL(url);
+  }
+}
+
+/** Reports when the picture starts moving, and gives up when it freezes. */
+function watchFrames(video: HTMLVideoElement, stop: AbortController, live: () => void, patience: number) {
+  let last = -1;
+  let movedAt = Date.now();
+  const timer = setInterval(() => {
+    if (video.currentTime !== last) {
+      if (last >= 0 && video.currentTime > last) live();
+      last = video.currentTime;
+      movedAt = Date.now();
+    } else if (Date.now() - movedAt > patience) stop.abort();
+  }, 500);
+  return () => clearInterval(timer);
+}
+
+/** Plays a camera that only does WebRTC. DenBoard passes the setup messages; the video comes direct. */
+async function call(video: HTMLVideoElement, entity: string, stop: AbortController, live: () => void) {
+  const { signal } = stop;
+  if (typeof RTCPeerConnection === "undefined") throw new Unplayable();
+  const at = `${basePath}/api/ha/webrtc?entity=${entity}`;
+  const got = await fetch(at, { signal, cache: "no-store" });
+  if (!got.ok) throw new Error(`HTTP ${got.status}`);
+  const setup = (await got.json()) as { configuration?: RTCConfiguration; dataChannel?: string };
+
+  const pc = new RTCPeerConnection(setup.configuration);
+  const stream = new MediaStream();
+  // Waking a battery camera takes a while
+  const unwatch = watchFrames(video, stop, live, 30_000);
+  try {
+    pc.ontrack = (e) => {
+      stream.addTrack(e.track);
+      video.play().catch(() => {});
+    };
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === "failed" || pc.connectionState === "closed") stop.abort();
+    };
+    if (setup.dataChannel) pc.createDataChannel(setup.dataChannel);
+    // The screens are silent, but some cameras refuse a call without sound
+    pc.addTransceiver("audio", { direction: "recvonly" });
+    pc.addTransceiver("video", { direction: "recvonly" });
+    video.srcObject = stream;
+
+    const candidates: RTCIceCandidateInit[] = [];
+    const gathered = new Promise<void>((ok) => {
+      pc.onicecandidate = (e) => {
+        if (!e.candidate) ok();
+        else if (e.candidate.candidate) candidates.push(e.candidate.toJSON());
+      };
+    });
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await Promise.race([gathered, sleep(2500)]);
+
+    const res = await fetch(at, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ offer: offer.sdp, candidates }), signal, cache: "no-store" });
+    if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+    const reader = res.body.getReader();
+    const text = new TextDecoder();
+    const early: RTCIceCandidateInit[] = [];
+    const add = (c: RTCIceCandidateInit) => pc.addIceCandidate(c).catch(() => {});
+    let rest = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) throw new Error("ended");
+      rest += text.decode(value, { stream: true });
+      const lines = rest.split("\n");
+      rest = lines.pop()!;
+      for (const line of lines) {
+        if (!line) continue;
+        const m = JSON.parse(line) as { type: "answer"; answer: string } | { type: "candidate"; candidate: RTCIceCandidateInit | string };
+        if (m.type === "answer") {
+          await pc.setRemoteDescription({ type: "answer", sdp: m.answer });
+          early.splice(0).forEach(add);
+        } else {
+          const c = typeof m.candidate === "string" ? { candidate: m.candidate, sdpMLineIndex: 0 } : m.candidate;
+          if (pc.remoteDescription) void add(c);
+          else early.push(c);
+        }
+      }
+    }
+  } finally {
+    unwatch();
+    stop.abort();
+    pc.onconnectionstatechange = null;
+    pc.close();
+    video.srcObject = null;
   }
 }

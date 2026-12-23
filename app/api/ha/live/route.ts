@@ -1,5 +1,5 @@
 import { getHub } from "@/lib/server/hub";
-import { LiveUnavailable, watch } from "@/lib/server/live";
+import { LiveUnavailable, NeedsWebRtc, watch } from "@/lib/server/live";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -50,6 +50,6 @@ export async function GET(req: Request) {
       headers: { "Content-Type": "video/mp4", "X-Codecs": feed.codecs, "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no" }
     });
   } catch (err) {
-    return new Response("no live video", { status: err instanceof LiveUnavailable ? 501 : 502 });
+    return new Response("no live video", { status: err instanceof LiveUnavailable ? 501 : err instanceof NeedsWebRtc ? 415 : 502 });
   }
 }
