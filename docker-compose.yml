@@ -1,6 +1,8 @@
 services:
   denboard:
     build: .
+    # Rebuild on every deploy; otherwise Portainer's "Pull and redeploy" reuses the old image.
+    pull_policy: build
     container_name: denboard
     ports:
       # BIND_IP ties DenBoard to one address when the Docker host has several.
