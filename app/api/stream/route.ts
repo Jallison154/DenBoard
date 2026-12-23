@@ -17,6 +17,8 @@ export async function GET(req: Request) {
   const stream = new ReadableStream({
     start(controller) {
       const send = (msg: StreamMessage) => {
+        // A frozen screen stops reading but stays connected; don't pile up messages for it
+        if ((controller.desiredSize ?? 0) < -300) return cleanup();
         controller.enqueue(enc.encode(`data: ${JSON.stringify(msg)}\n\n`));
       };
       send({ type: "beat", build: BUILD });

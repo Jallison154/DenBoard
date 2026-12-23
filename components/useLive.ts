@@ -4,10 +4,18 @@ import { useEffect, useState, type RefObject } from "react";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Waits for one event. Cleans up both listeners: a stream plays for days and waits several times a second. */
 const once = (t: EventTarget, name: string, signal: AbortSignal) =>
   new Promise<void>((ok, no) => {
-    t.addEventListener(name, () => ok(), { once: true });
-    signal.addEventListener("abort", () => no(new Error("stopped")), { once: true });
+    const done = () => {
+      t.removeEventListener(name, done);
+      signal.removeEventListener("abort", done);
+      if (signal.aborted) no(new Error("stopped"));
+      else ok();
+    };
+    if (signal.aborted) return no(new Error("stopped"));
+    t.addEventListener(name, done);
+    signal.addEventListener("abort", done);
   });
 
 /** This browser can't play this camera; no point trying again. */
@@ -95,10 +103,35 @@ async function play(video: HTMLVideoElement, entity: string, stop: AbortControll
     const buf = source.addSourceBuffer(type);
     const settle = () => (buf.updating ? once(buf, "updateend", signal) : Promise.resolve());
     const reader = res.body.getReader();
+    // Video arrives in up to hundreds of scraps a second; hand it to the player a few times a second
+    let scraps: Uint8Array<ArrayBuffer>[] = [];
+    let size = 0;
+    let ended = false;
+    void (async () => {
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          scraps.push(value);
+          size += value.length;
+        }
+      } catch {}
+      ended = true;
+    })();
     for (;;) {
-      const { value, done } = await reader.read();
-      if (done) throw new Error("ended");
-      buf.appendBuffer(value);
+      await sleep(200);
+      if (signal.aborted || ended) throw new Error("ended");
+      if (size > 24 * 1024 * 1024) throw new Error("can't keep up");
+      if (!size) continue;
+      const piece = new Uint8Array(size);
+      let at = 0;
+      for (const s of scraps) {
+        piece.set(s, at);
+        at += s.length;
+      }
+      scraps = [];
+      size = 0;
+      buf.appendBuffer(piece);
       await settle();
       const n = buf.buffered.length;
       if (!n) continue;

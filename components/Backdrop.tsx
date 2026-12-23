@@ -54,6 +54,13 @@ export function Backdrop({ bg, now, weather, dim, onReady }: { bg: BackgroundSli
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [photo?.id, tall]);
 
+  // Once the new photo has faded in, let the 4K one underneath go
+  useEffect(() => {
+    if (layers.length < 2) return;
+    const t = setTimeout(() => setLayers((l) => l.slice(-1)), 5000);
+    return () => clearTimeout(t);
+  }, [layers]);
+
   const top = layers[layers.length - 1];
   if (!bg || !top) return null;
 

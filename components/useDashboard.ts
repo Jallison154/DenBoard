@@ -95,6 +95,7 @@ export function useDashboard(address: string) {
 
     const size = `${window.innerWidth}x${window.innerHeight}`;
     let tagTimer: ReturnType<typeof setTimeout>;
+    let retry: ReturnType<typeof setTimeout>;
     const open = () => {
       es = new EventSource(`${basePath}/api/stream?screen=${id}&view=${address}&size=${size}`);
       es.onopen = () => {
@@ -107,7 +108,8 @@ export function useDashboard(address: string) {
         // Some TV browsers stop retrying; force a fresh connection
         if (es?.readyState === EventSource.CLOSED) {
           es.close();
-          setTimeout(open, 5000);
+          clearTimeout(retry);
+          retry = setTimeout(open, 5000);
         }
       };
       es.onmessage = (ev) => {
@@ -148,7 +150,19 @@ export function useDashboard(address: string) {
     };
     open();
 
-    // Belt and braces for always-on screens: reload if offline for 10 min, and nightly at 3:30
+    // Always-on screens start fresh every night, and early if the page ever gets heavy or sluggish
+    const born = Date.now();
+    let lastLook = born;
+    let late = 0;
+    const health = setInterval(() => {
+      const gap = Date.now() - lastLook - 5000;
+      lastLook = Date.now();
+      // Hidden tabs and sleeping computers run late too, and that's fine
+      late = document.hidden || gap > 60_000 ? 0 : late * 0.9 + Math.max(0, gap);
+      const heap = (performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0;
+      if (Date.now() - born > 15 * 60_000 && (late > 10_000 || heap > 700e6)) reload();
+    }, 5000);
+
     const watchdog = setInterval(() => {
       // The server beats every 20s. Silence on an "open" link means it died without telling us.
       if (es?.readyState === EventSource.OPEN && Date.now() - heard > 65_000) {
@@ -158,12 +172,14 @@ export function useDashboard(address: string) {
       }
       if (lostAt && Date.now() - lostAt > 10 * 60_000) reload();
       const d = new Date();
-      if (d.getHours() === 3 && d.getMinutes() === 30) reload();
+      if (d.getHours() === 3 && d.getMinutes() >= 30 && Date.now() - born > 2 * 3600_000) reload();
     }, 60_000);
 
     return () => {
       es?.close();
       clearInterval(watchdog);
+      clearInterval(health);
+      clearTimeout(retry);
       clearTimeout(tagTimer);
     };
   }, [id, address]);
