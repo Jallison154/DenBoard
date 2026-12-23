@@ -81,7 +81,12 @@ export function WeeksCalendar({ events, now, tz, h24, weekStartsOn, weeks = 3, g
       setBox((b) => (b.w === next.w && b.family === next.family && Math.abs(b.h - next.h) <= 2 ? b : next));
     };
     measure();
-    const ro = new ResizeObserver(measure);
+    // While a neighbour glides open or shut, wait for it to settle instead of re-fitting every frame
+    let settle: ReturnType<typeof setTimeout>;
+    const ro = new ResizeObserver(() => {
+      clearTimeout(settle);
+      settle = setTimeout(measure, 120);
+    });
     ro.observe(el);
     if (spare) ro.observe(spare);
     // Widths change once the real font arrives
@@ -90,7 +95,10 @@ export function WeeksCalendar({ events, now, tz, h24, weekStartsOn, weeks = 3, g
       setBox((b) => ({ ...b }));
       measure();
     });
-    return () => ro.disconnect();
+    return () => {
+      clearTimeout(settle);
+      ro.disconnect();
+    };
   }, [gap]);
 
   const todayKey = now.toISODate();

@@ -3,8 +3,9 @@
 import { useRef, useEffect, useMemo, useState } from "react";
 import { DateTime } from "luxon";
 import { radarView } from "@/lib/radar";
+import { Reveal, RevealList, Swap } from "./Fade";
 import type { CalEvent, FunItem, HaEntity, RadarSlice, Snapshot, WeatherSlice } from "@/lib/types";
-import { eventEnd, eventStart, fmtTime, humanDuration, onDay } from "@/lib/time";
+import { eventEnd, eventStart, fmtTime, greeting, humanDuration, onDay } from "@/lib/time";
 import { WeatherIcon } from "./WeatherIcon";
 import { Icon } from "./Icon";
 
@@ -31,10 +32,15 @@ function Digit({ value }: { value: string }) {
   );
 }
 
-export function Clock({ now, h24, size = 220 }: { now: DateTime; h24: boolean; size?: number }) {
+export function Clock({ now, h24, size = 220, plain }: { now: DateTime; h24: boolean; size?: number; /** no greeting above */ plain?: boolean }) {
   const chars = [...now.toFormat(h24 ? "HH:mm" : "h:mm")];
   return (
     <div className="clock">
+      {!plain && (
+        <Swap className="clock-hello" k={greeting(now.hour)} style={{ fontSize: Math.max(24, Math.round(size * 0.2)) }}>
+          {greeting(now.hour)}
+        </Swap>
+      )}
       <div className="clock-time" style={{ fontSize: size }}>
         {/* Counted from the right, so 9:59 to 10:00 keeps each digit in its place */}
         {chars.map((ch, i) => (
@@ -43,7 +49,7 @@ export function Clock({ now, h24, size = 220 }: { now: DateTime; h24: boolean; s
         {!h24 && <span className="clock-ampm" style={{ fontSize: size * 0.2 }}>{now.toFormat("a")}</span>}
       </div>
       <div className="clock-date" style={{ fontSize: Math.max(18, Math.round(size * 0.18)) }}>
-        {now.toFormat("cccc, LLLL d")}
+        <Swap k={now.toISODate()!}>{now.toFormat("cccc, LLLL d")}</Swap>
       </div>
     </div>
   );
@@ -58,17 +64,19 @@ export function WeatherNow({ weather, size = 120, animate = true }: { weather: W
   return (
     <div className="weather-now">
       <div className="wn-main">
-        <WeatherIcon kind={c.kind} isDay={c.isDay} size={size * 0.85} animate={animate} />
-        <div className="wn-temp" style={{ fontSize: size }}>
+        <Swap k={`${c.kind} ${c.isDay}`}>
+          <WeatherIcon kind={c.kind} isDay={c.isDay} size={size * 0.85} animate={animate} />
+        </Swap>
+        <Swap className="wn-temp" k={`t${c.temp}`} style={{ fontSize: size }}>
           {c.temp}
           {deg}
-        </div>
+        </Swap>
       </div>
-      <div className="wn-sub" style={{ fontSize: Math.max(18, size * 0.23) }}>
+      <Swap className="wn-sub" k={`${c.label} ${today.hi} ${today.lo}`} style={{ fontSize: Math.max(18, size * 0.23) }}>
         {c.label} · {today.hi}
         {deg} / {today.lo}
         {deg}
-      </div>
+      </Swap>
     </div>
   );
 }
@@ -77,7 +85,7 @@ export function WeatherNow({ weather, size = 120, animate = true }: { weather: W
 export function WeekForecast({ weather, days = 6, animate = true }: { weather: WeatherSlice | null; days?: number; animate?: boolean }) {
   if (!weather) return null;
   return (
-    <div className="week" style={{ gridTemplateColumns: `repeat(${days}, 1fr)` }}>
+    <Swap className="week" k={weather.daily.slice(1, 1 + days).map((d) => [d.date, d.kind, d.hi, d.lo, d.pop >= 40 && d.pop]).join("|")} style={{ gridTemplateColumns: `repeat(${days}, 1fr)` }}>
       {weather.daily.slice(1, 1 + days).map((d) => (
         <div key={d.date} className="week-day">
           <div className="week-name">{DateTime.fromISO(d.date).toFormat("ccc")}</div>
@@ -93,7 +101,7 @@ export function WeekForecast({ weather, days = 6, animate = true }: { weather: W
           {d.pop >= 40 && <div className="week-pop">{d.pop}%</div>}
         </div>
       ))}
-    </div>
+    </Swap>
   );
 }
 
@@ -107,7 +115,8 @@ function project(lat: number, lon: number, z: number) {
   return { x, y };
 }
 
-const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas";
+/** Only borders and names on a clear background, so the photo shows through */
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/Reference";
 
 export function Radar({ radar, lat, lon, tz, width, height, quiet, zoom }: { radar: RadarSlice; lat: number; lon: number; tz: string; width: number; height: number; quiet: boolean; zoom: number }) {
   const { z, scale } = radarView(zoom);
@@ -134,25 +143,32 @@ export function Radar({ radar, lat, lon, tz, width, height, quiet, zoom }: { rad
 
   const size = 256 * scale;
   const f = radar.frames[frame];
+  // Rings at round distances (25, 50, 100… miles), far enough apart to stay quiet
+  const perMile = (256 * 2 ** z * scale) / (24901 * Math.cos((lat * Math.PI) / 180));
+  const step = [25, 50, 100, 200, 400].find((m) => m * perMile >= 70) ?? 400;
+  const rings = [1, 2, 3, 4].map((n) => n * step * perMile);
+
   return (
     <div className="radar" style={{ width, height }}>
-      {tiles.map((t) => (
-        <img key={`b${z}-${t.tx}${t.ty}`} className="radar-tile" src={`${ESRI}/World_Dark_Gray_Base/MapServer/tile/${z}/${t.ty}/${t.tx}`} style={{ left: t.left, top: t.top, width: size, height: size }} alt="" />
-      ))}
-      {radar.frames.map((fr, i) =>
-        tiles.map((t) => (
-          <img
-            key={`r${z}-${i}-${t.tx}${t.ty}`}
-            className="radar-tile radar-rain"
-            src={fr.url.replace("{z}", String(z)).replace("{x}", String(t.tx)).replace("{y}", String(t.ty))}
-            style={{ left: t.left, top: t.top, width: size, height: size, opacity: i === frame ? 0.85 : 0 }}
-            alt=""
-          />
-        ))
-      )}
-      {tiles.map((t) => (
-        <img key={`l${z}-${t.tx}${t.ty}`} className="radar-tile radar-places" src={`${ESRI}/World_Dark_Gray_Reference/MapServer/tile/${z}/${t.ty}/${t.tx}`} style={{ left: t.left, top: t.top, width: size, height: size }} alt="" />
-      ))}
+      <div className="radar-map">
+        {radar.frames.map((fr, i) =>
+          tiles.map((t) => (
+            <img
+              key={`r${z}-${i}-${t.tx}${t.ty}`}
+              className="radar-tile radar-rain"
+              src={fr.url.replace("{z}", String(z)).replace("{x}", String(t.tx)).replace("{y}", String(t.ty))}
+              style={{ left: t.left, top: t.top, width: size, height: size, opacity: i === frame ? 0.85 : 0 }}
+              alt=""
+            />
+          ))
+        )}
+        {tiles.map((t) => (
+          <img key={`l${z}-${t.tx}${t.ty}`} className="radar-tile radar-places" src={`${ESRI}/World_Boundaries_and_Places/MapServer/tile/${z}/${t.ty}/${t.tx}`} style={{ left: t.left, top: t.top, width: size, height: size }} alt="" />
+        ))}
+        {rings.map((d) => (
+          <div key={d} className="radar-ring" style={{ left: width / 2 - d, top: height / 2 - d, width: d * 2, height: d * 2 }} />
+        ))}
+      </div>
       <div className="radar-home" style={{ left: width / 2, top: height / 2 }} />
       <div className="radar-label">
         Radar
@@ -238,33 +254,40 @@ export function TodayList({
   }, [events, now, tz, maxRows, previewTomorrow]);
 
   const nothingLeftToday = rows.every((r) => r.key.startsWith("t-") || r.type === "header");
+  const row = (r: Row) => {
+    if (r.type === "header") return <div className="today-sub">{r.label}</div>;
+    const s = eventStart(r.e, tz);
+    const until = s.toMillis() - now.toMillis();
+    const status = r.status === "now" ? "Now" : r.status === "next" && until < 6 * 3600_000 ? `in ${humanDuration(until)}` : "";
+    return (
+      <div className={`today-row ${r.status}`} style={{ ["--c" as string]: r.e.color }}>
+        <div className="today-time">{r.status === "allday" ? "All day" : fmtTime(s, h24)}</div>
+        <div className="today-title">
+          <span className="dot" />
+          <span className="today-text">{r.e.title}</span>
+        </div>
+        <Swap className="today-status" k={status}>
+          {status}
+        </Swap>
+        {r.status === "now" && (
+          <div className="today-progress">
+            <span style={{ width: `${Math.min(100, (r.progress ?? 0) * 100)}%` }} />
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const list: { key: string; node: React.ReactNode }[] = [];
+  if (nothingLeftToday) {
+    const quiet = empty ? "Nothing scheduled today" : doneCount ? "All done for today" : "Nothing else today";
+    list.push({ key: quiet, node: <div className="today-quiet">{quiet}</div> });
+  }
+  for (const r of rows) list.push({ key: r.key, node: row(r) });
+  if (hidden > 0) list.push({ key: "more", node: <div className="today-more">+{hidden} more today</div> });
   return (
     <div className="today" style={{ ["--k" as string]: scale }}>
-      {nothingLeftToday && <div className="today-quiet">{empty ? "Nothing scheduled today" : doneCount ? "All done for today" : "Nothing else today"}</div>}
-      {rows.map((r) => {
-        if (r.type === "header") return <div key={r.key} className="today-sub">{r.label}</div>;
-        const s = eventStart(r.e, tz);
-        const until = s.toMillis() - now.toMillis();
-        return (
-          <div key={r.key} className={`today-row ${r.status}`} style={{ ["--c" as string]: r.e.color }}>
-            <div className="today-time">{r.status === "allday" ? "All day" : fmtTime(s, h24)}</div>
-            <div className="today-title">
-              <span className="dot" />
-              <span className="today-text">{r.e.title}</span>
-            </div>
-            <div className="today-status">
-              {r.status === "now" && "Now"}
-              {r.status === "next" && until < 6 * 3600_000 && `in ${humanDuration(until)}`}
-            </div>
-            {r.status === "now" && (
-              <div className="today-progress">
-                <span style={{ width: `${Math.min(100, (r.progress ?? 0) * 100)}%` }} />
-              </div>
-            )}
-          </div>
-        );
-      })}
-      {hidden > 0 && <div className="today-more">+{hidden} more today</div>}
+      <RevealList items={list} />
     </div>
   );
 }
@@ -309,17 +332,22 @@ export function attentionItems(state: Snapshot, now: DateTime, guest: boolean): 
 }
 
 export function AttentionBar({ items }: { items: Attention[] }) {
-  if (!items.length) return null;
   return (
-    <div className="attention">
-      {items.map((a) => (
-        <div key={a.id} className={`attention-item ${a.tone}`}>
-          <Icon name={a.icon} size={23} stroke={2} />
-          <span>{a.text}</span>
-          {a.sub && <span className="attention-sub">{a.sub}</span>}
-        </div>
-      ))}
-    </div>
+    <Reveal show={items.length > 0}>
+      <Swap className="attention" k={items.map((a) => `${a.id} ${a.tone} ${a.text}`).join("|") || "none"}>
+        {items.map((a) => (
+          <div key={a.id} className={`attention-item ${a.tone}`}>
+            <Icon name={a.icon} size={23} stroke={2} />
+            <span>{a.text}</span>
+            {a.sub && (
+              <Swap as="span" className="attention-sub" k={a.sub}>
+                {a.sub}
+              </Swap>
+            )}
+          </div>
+        ))}
+      </Swap>
+    </Reveal>
   );
 }
 
@@ -347,7 +375,9 @@ export function People({ state, size = 56 }: { state: Snapshot; size?: number })
             </div>
             <div>
               <div className="person-name">{p.name}</div>
-              <div className="person-where">{where}</div>
+              <Swap className="person-where" k={where}>
+                {where}
+              </Swap>
             </div>
           </div>
         );
@@ -377,16 +407,15 @@ export function HouseSummary({ state, guest }: { state: Snapshot; guest: boolean
     const temp = t.kind === "climate" ? ent(t.entity)?.attrs.current_temperature : null;
     if (temp != null) calm.push(`${Math.round(Number(temp))}${deg} inside`);
   }
-  if (!wrong.length && !calm.length) return null;
   return (
-    <div className="house-summary">
+    <Swap className="house-summary" k={[...wrong, "/", ...calm].join("|").replace(/^\/$/, "")}>
       {(wrong.length > 0 || secure.length > 0) && <Icon name={wrong.length ? "alert" : "check"} size={19} stroke={2.2} className={wrong.length ? "warn" : "ok"} />}
       <span>
         {wrong.length > 0 && <span className="warn">{wrong.join("  \u00b7  ")}</span>}
         {wrong.length > 0 && calm.length > 0 && "  \u00b7  "}
         {calm.join("  \u00b7  ")}
       </span>
-    </div>
+    </Swap>
   );
 }
 
@@ -459,7 +488,7 @@ function Player({ p }: { p: HaEntity }) {
   const number = series && season && episode ? `S${season} E${episode}` : "";
   const about = [p.state === "paused" && "Paused", p.name, number || artist, app !== title && app].filter(Boolean).join(" \u00b7 ");
   return (
-    <div className={`np ${p.state === "paused" ? "paused" : ""}`}>
+    <Swap className={`np ${p.state === "paused" ? "paused" : ""}`} k={`${title} ${about}`}>
       <div className="np-art">
         {p.attrs.entity_picture ? (
           <img src={`${basePath}/api/ha/image?entity=${p.id}&t=${encodeURIComponent(`${series ?? ""} ${media_title ?? app}`)}`} alt="" />
@@ -471,19 +500,20 @@ function Player({ p }: { p: HaEntity }) {
         <div className="np-title">{title}</div>
         <div className="np-room">{about}</div>
       </div>
-    </div>
+    </Swap>
   );
 }
 
 export function NowPlaying({ players }: { players: HaEntity[] }) {
-  if (!players.length) return null;
   const shown = players.slice(0, 3);
   return (
-    <div className="np-row" style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}>
-      {shown.map((p) => (
-        <Player key={p.id} p={p} />
-      ))}
-    </div>
+    <Reveal show={shown.length > 0}>
+      <Swap className="np-row" k={shown.map((p) => p.id).join("|") || "none"} style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}>
+        {shown.map((p) => (
+          <Player key={p.id} p={p} />
+        ))}
+      </Swap>
+    </Reveal>
   );
 }
 
@@ -514,7 +544,7 @@ export function FunCard({ items, rotateSeconds, scale = 1 }: { items: FunItem[];
 
   if (!item) return null;
   return (
-    <div className="fun" key={turn} style={{ ["--k" as string]: scale }}>
+    <Swap className="fun" k={`turn${turn}`} style={{ ["--k" as string]: scale }}>
       <div className="fun-label">
         {FUN_LABEL[item.kind]}
         {item.meta && <span> · {item.meta}</span>}
@@ -523,11 +553,15 @@ export function FunCard({ items, rotateSeconds, scale = 1 }: { items: FunItem[];
         {item.text}
         {item.punchline && <span className={`fun-punch ${reveal ? "show" : ""}`}> {item.punchline}</span>}
       </div>
-    </div>
+    </Swap>
   );
 }
 
 export function StatusDot({ online, ha }: { online: boolean; ha: Snapshot["ha"] }) {
-  if (online && (!ha.configured || ha.connected)) return null;
-  return <div className="status-dot">{!online ? "Reconnecting…" : "Home Assistant offline"}</div>;
+  const text = !online ? "Reconnecting…" : ha.configured && !ha.connected ? "Home Assistant offline" : "";
+  return (
+    <Swap className="status-dot" k={text}>
+      {text}
+    </Swap>
+  );
 }

@@ -19,10 +19,10 @@ const CLOUD = [puff("30% 46%", "32% 54%", 0.9), puff("26% 44%", "52% 46%", 1), p
  * cloud or fog, stars, sun glow.
  * Only transforms and opacity move, and counts stay low, to be easy on TV browsers.
  */
-export const WeatherFx = memo(function WeatherFx({ kind, isDay }: { kind: WeatherKind; isDay: boolean }) {
+export const WeatherFx = memo(function WeatherFx({ kind, isDay, on = true }: { kind: WeatherKind; isDay: boolean; /** false while the sky is changing */ on?: boolean }) {
   const wet = kind === "rain" || kind === "storm" || kind === "drizzle";
   return (
-    <div className="fx" aria-hidden>
+    <div className={`fx ${on ? "" : "off"}`} aria-hidden>
       {kind === "snow" &&
         many(60, (i) => {
           const size = 0.35 + rand(i, 1) ** 2 * 0.95;

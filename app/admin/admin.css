@@ -190,10 +190,26 @@ div[data-tab] > .a-group:first-child {
   border: 0;
   border-radius: 13px;
   cursor: pointer;
-  background: radial-gradient(circle at 13px 50%, #fff 9.5px, transparent 10px) rgba(255, 255, 255, 0.2);
+  position: relative;
+  background: rgba(255, 255, 255, 0.2);
+  transition: background 0.25s ease;
+}
+.admin .a-check input::before {
+  content: "";
+  position: absolute;
+  left: 3.5px;
+  top: 3.5px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.25s ease;
 }
 .admin .a-check input:checked {
-  background: radial-gradient(circle at 31px 50%, #fff 9.5px, transparent 10px) #4a7fe0;
+  background: #4a7fe0;
+}
+.admin .a-check input:checked::before {
+  transform: translateX(18px);
 }
 .a-inline {
   display: inline-flex;
@@ -300,4 +316,19 @@ div[data-tab] > .a-group:first-child {
   padding: 0 16px;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.1);
+}
+
+/* Nothing pops: tabs, new rows and buttons all ease in */
+.a-form,
+div[data-tab],
+.a-item,
+.a-group > .a-check,
+.a-chips {
+  animation: fade-in 0.3s ease;
+}
+.admin button,
+.admin a,
+.admin input,
+.admin select {
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s;
 }

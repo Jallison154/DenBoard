@@ -42,6 +42,32 @@ h2 {
   margin: 0;
 }
 
+/* ───── Fades (see Fade.tsx) ───── */
+.swap {
+  transition: opacity 0.4s ease;
+  animation: fade-in 0.6s ease;
+}
+.off {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+body {
+  transition: opacity 0.45s ease;
+}
+body.leaving {
+  opacity: 0;
+}
+.view {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  transition-duration: 0.6s;
+  animation-duration: 0.9s;
+}
+.sky-fade {
+  transition: opacity 3s ease;
+}
+
 /* ───── Stage ───── */
 .stage-outer {
   position: fixed;
@@ -65,6 +91,7 @@ h2 {
   transition: opacity 30s linear;
 }
 .boot {
+  animation: fade-in 1s 1.5s ease backwards; /* only if the first data is slow */
   position: absolute;
   inset: 0;
   display: grid;
@@ -178,6 +205,8 @@ h2 {
 
 /* ───── Weather behind the dashboard (WeatherFx.tsx) ───── */
 .fx {
+  animation: fade-in 2s ease;
+  transition: opacity 2s ease;
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -301,6 +330,12 @@ h2 {
 }
 
 /* ───── Clock ───── */
+.clock-hello {
+  font-family: var(--font-display);
+  font-weight: 300;
+  line-height: 1.2;
+  margin-bottom: 0.45em;
+}
 .clock-time {
   font-family: var(--font-display);
   font-weight: 300;
@@ -402,22 +437,30 @@ h2 {
 .radar {
   position: relative;
   flex: none;
-  border-radius: 14px;
+}
+/* No box: the map melts into the background on every side */
+.radar-map {
+  position: absolute;
+  inset: 0;
   overflow: hidden;
-  background: #15171c;
+  -webkit-mask-image: radial-gradient(56% 58% at 50% 50%, #000 40%, transparent 100%);
+  mask-image: radial-gradient(56% 58% at 50% 50%, #000 40%, transparent 100%);
+}
+.radar-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgba(138, 180, 255, 0.2);
 }
 .radar-tile {
   position: absolute;
   max-width: none;
 }
-.radar-tile:not(.radar-rain) {
-  opacity: 0.45;
-}
-.radar-tile.radar-places {
-  opacity: 0.6;
+.radar-places {
+  opacity: 0.55;
+  filter: grayscale(1);
 }
 .radar-rain {
-  transition: opacity 0.25s;
+  transition: opacity 0.45s;
 }
 .radar-home {
   position: absolute;
@@ -462,6 +505,10 @@ h2 {
   column-gap: calc(22px * var(--k));
   padding: calc(13px * var(--k)) 0;
   position: relative;
+}
+.today-time,
+.today-status {
+  transition: color 0.6s, opacity 0.4s ease;
 }
 .today-time {
   font-size: calc(30px * var(--k));
@@ -516,6 +563,7 @@ h2 {
   overflow: hidden;
 }
 .today-progress span {
+  transition: width 1s linear;
   display: block;
   height: 100%;
   background: var(--accent);
@@ -703,7 +751,6 @@ h2 {
   border-radius: 999px;
   font-size: 20px;
   font-weight: 600;
-  animation: fade-in 0.8s ease;
 }
 .attention-item.warn {
   background: rgba(242, 179, 91, 0.1);
@@ -745,6 +792,7 @@ h2 {
   transition: opacity 1s;
 }
 .avatar {
+  transition: box-shadow 1s;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -1030,7 +1078,8 @@ body.pointer {
   background: #1b1d23;
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: 0 0.6em 2em rgba(0, 0, 0, 0.5);
-  animation: fade-in 0.15s ease;
+  transition-duration: 0.2s;
+  animation-duration: 0.2s;
 }
 .menu-item {
   display: flex;
@@ -1171,29 +1220,17 @@ body.pointer {
   display: grid;
   place-items: center;
   background: rgba(7, 8, 11, 0.94);
-  animation: fade-in 0.3s ease;
 }
 .cam figure {
   margin: 0;
 }
-.cam img,
-.cam video,
-.cam-wait {
-  display: block;
-  max-width: 95vw;
-  max-height: 84vh;
-  border-radius: 1.6vmin;
-  background: #15171c;
-}
-.cam img,
-.cam video {
-  width: min(95vw, 149vh);
-  aspect-ratio: 16 / 9; /* cameras that shoot 4:3 lose a little top and bottom */
-  object-fit: cover;
-}
-.cam-wait {
+.cam-media {
+  position: relative;
   width: min(95vw, 149vh);
   aspect-ratio: 16 / 9;
+  border-radius: 1.6vmin;
+  overflow: hidden;
+  background: #15171c;
 }
 .cam figcaption {
   margin-top: 1.6vmin;
@@ -1218,8 +1255,15 @@ body.pointer {
   overflow: hidden;
   background: #15171c;
 }
+/* The video sits over the last snapshot and fades in once it is really playing */
+.cam-media img,
+.cam-media video,
 .cam-row img,
 .cam-row video {
+  position: absolute;
+  inset: 0;
+  animation: fade-in 0.6s ease;
+  transition: opacity 0.7s ease;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -1243,11 +1287,8 @@ body.pointer {
   color: rgba(255, 255, 255, 0.72);
 }
 /* Must stay in the page to start playing, just not be seen yet */
-.cam video.warming,
+.cam-media video.warming,
 .cam-row video.warming {
-  position: absolute;
-  width: 2px;
-  height: 2px;
   opacity: 0;
 }
 
@@ -1286,6 +1327,11 @@ body.pointer {
 }
 .guest .fun {
   text-align: center;
+}
+/* On its own line, so the question is centered before the answer shows */
+.guest .fun-text,
+.guest .fun-punch {
+  display: block;
 }
 .cam-row.feature {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1336,6 +1382,11 @@ body.pointer {
   font-weight: 300;
   font-size: 52px;
   line-height: 1.2;
+}
+.h-welcome {
+  margin-top: 8px;
+  font-size: 26px;
+  color: var(--muted);
 }
 .h-main {
   display: flex;

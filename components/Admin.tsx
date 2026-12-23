@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { leavePage } from "./Fade";
 import { HOLIDAYS } from "@/lib/holidays";
 import { RADAR_ZOOM, radarMiles } from "@/lib/radar";
 import type { AdminConfig, AdminState, HouseTileKind, ScreenInfo, ScreenSetup } from "@/lib/types";
@@ -223,6 +224,7 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
   const s = state.status;
   const nd = c.display.nightDim;
   const bg = c.background;
+  const guestCams = c.homeAssistant.cameras.some((x) => x.guestVisible);
   const knownName = (id: string) => state.entities.find((e) => e.id === id)?.name;
   const haStatus = s.demo ? "Demo data" : !c.homeAssistant.url ? "Not set up" : !s.haToken ? "Token missing" : s.haConnected ? "Connected" : "Not connected";
 
@@ -237,7 +239,14 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
     <form className="a-form" onSubmit={save} noValidate>
       <header className="a-head">
         <h1>Settings</h1>
-        <a href={backPath()}>Back to the dashboard</a>
+        <a
+          href={backPath()}
+          onClick={(e) => {
+            if (dirty || e.metaKey || e.ctrlKey || e.shiftKey) return;
+            e.preventDefault();
+            leavePage(() => window.location.assign(backPath()));
+          }}
+        >Back to the dashboard</a>
       </header>
       {s.demo && <p className="a-hint">This server is in demo mode. Without calendars or devices of your own, the screens show samples.</p>}
       <Tabs tab={tab} pick={pick} trouble={trouble} />
@@ -477,7 +486,10 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
       <Group title="What guests can see">
         <p className="a-hint">Guests always see the time, weather and jokes. Everything here stays private until you turn it on.</p>
         {c.homeAssistant.cameras.length > 0 && <h3>Cameras</h3>}
-        {c.homeAssistant.cameras.map((x, i) => (
+        {c.homeAssistant.cameras.length > 1 && (
+          <Check label="Show cameras to guests" on={guestCams} set={(v) => ha({ cameras: c.homeAssistant.cameras.map((x) => ({ ...x, guestVisible: v })) })} />
+        )}
+        {(guestCams || c.homeAssistant.cameras.length === 1) && c.homeAssistant.cameras.map((x, i) => (
           <Check key={i} label={x.name || x.entity} on={x.guestVisible} set={(v) => ha({ cameras: at(c.homeAssistant.cameras, i, { guestVisible: v }) })} />
         ))}
         {c.calendars.length > 0 && <h3>Today&apos;s events from</h3>}

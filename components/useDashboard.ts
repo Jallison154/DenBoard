@@ -2,6 +2,7 @@
 
 import { useEffect, useReducer, useState } from "react";
 import { BUILD } from "@/lib/build";
+import { leavePage } from "./Fade";
 import type { CameraShow, ScreenSetup, Snapshot, StreamMessage } from "@/lib/types";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
@@ -39,8 +40,10 @@ function updateTo(build: string) {
   } catch {
     return; // can't tell a loop apart, so leave it to the nightly reload
   }
-  window.location.reload();
+  reload();
 }
+
+const reload = () => leavePage(() => window.location.reload());
 
 /** A lasting id for this TV or browser, so settings can address it. */
 function screenId(): string {
@@ -109,7 +112,7 @@ export function useDashboard(address: string) {
           if (msg.build !== BUILD) updateTo(msg.build);
           return;
         }
-        if (msg.type === "reload") return window.location.reload();
+        if (msg.type === "reload") return reload();
         if (msg.type === "screen") return setSetup(msg.data);
         if (msg.type === "camera") {
           // A sensor never replaces a camera someone put up by hand
@@ -123,7 +126,7 @@ export function useDashboard(address: string) {
         }
         if (msg.type === "snapshot") {
           // Server restarted with new config/code → reload to pick up new JS too
-          if (epoch != null && msg.data.epoch !== epoch) return window.location.reload();
+          if (epoch != null && msg.data.epoch !== epoch) return reload();
           epoch = msg.data.epoch;
         }
         dispatch(msg);
@@ -139,9 +142,9 @@ export function useDashboard(address: string) {
         heard = Date.now();
         open();
       }
-      if (lostAt && Date.now() - lostAt > 10 * 60_000) window.location.reload();
+      if (lostAt && Date.now() - lostAt > 10 * 60_000) reload();
       const d = new Date();
-      if (d.getHours() === 3 && d.getMinutes() === 30) window.location.reload();
+      if (d.getHours() === 3 && d.getMinutes() === 30) reload();
     }, 60_000);
 
     return () => {

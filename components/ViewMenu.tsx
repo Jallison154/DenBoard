@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { leavePage, useSwap } from "./Fade";
 import type { Layout } from "./Dashboard";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
@@ -15,12 +16,17 @@ const VIEWS: { layout: Layout; path: string; name: string; w: number; h: number 
 export function ViewMenu({ layout, guest, haGuest, screen, managed }: { layout: Layout; guest: boolean; haGuest: boolean; screen: string; /** settings has picked something for this screen */ managed: boolean }) {
   // A choice made here replaces the one made in settings, or it would snap straight back
   const change = (patch: { view?: Layout; guest?: "on" | "off" }) => (e: React.MouseEvent) => {
-    if (!managed) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return; // opening a new tab
     e.preventDefault();
+    if (!managed) {
+      const to = (e.currentTarget as HTMLAnchorElement).href;
+      return leavePage(() => window.location.assign(to));
+    }
     setOpen(false);
     void fetch(`${basePath}/api/admin/screens`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: screen, ...patch }) }).catch(() => {});
   };
   const [open, setOpen] = useState(false);
+  const panel = useSwap(null, open ? "open" : "", 200);
   const [active, setActive] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
@@ -83,8 +89,8 @@ export function ViewMenu({ layout, guest, haGuest, screen, managed }: { layout: 
           <circle cx="19" cy="12" r="2" />
         </svg>
       </button>
-      {open && (
-        <nav className="menu-panel" aria-label="Views and settings">
+      {panel.key && (
+        <nav className={`menu-panel swap ${panel.on ? "" : "off"}`} aria-label="Views and settings">
           {VIEWS.map((v) => (
             <a key={v.layout} className={`menu-item ${v.layout === layout ? "on" : ""}`} aria-current={v.layout === layout ? "page" : undefined} href={href(v.path, forced)} onClick={change({ view: v.layout })}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">

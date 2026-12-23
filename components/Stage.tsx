@@ -61,7 +61,7 @@ export function Stage({
         }}
       >
         {children}
-        {dim > 0 && <div className="dimmer" style={{ opacity: dim }} />}
+        <div className="dimmer" style={{ opacity: dim }} />
       </div>
     </div>
   );

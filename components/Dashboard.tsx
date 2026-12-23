@@ -25,6 +25,7 @@ import {
   nowPlaying
 } from "./panels";
 import { WeeksCalendar } from "./WeeksCalendar";
+import { Reveal, Swap, useSwap } from "./Fade";
 import { atClock, eventEnd, eventStart, fmtTime, greeting, onDay } from "@/lib/time";
 import type { CalEvent, Snapshot } from "@/lib/types";
 
@@ -69,36 +70,47 @@ function DashboardInner({ layout: address }: { layout: Layout }) {
   // Panels that only care about the minute re-render once a minute, not every second
   const minuteNow = useMemo(() => now.startOf("minute"), [minuteKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { w, h } = SIZES[layout];
+  // Changing view, or guest mode, fades out one layout before the next comes in
+  const view = useSwap({ layout, guest }, state ? `${layout} ${guest}` : "", 600);
+  const shown = view.value;
+  const cam = useSwap(cameraOk ? camera : null, cameraOk ? camera.entity : "", 400);
+  const tag = useSwap(nameTag, nameTag, 400);
+  const outside = state?.weather && state.config.weatherMotion ? state.weather.current : null;
+  const sky = useSwap(outside, outside ? `${outside.kind} ${outside.isDay}` : "", 2000);
+  const { w, h } = SIZES[shown.layout];
   const dim = nightDimLevel(state, now);
 
   return (
     <div className={photo ? "on-photo" : undefined}>
       <Backdrop bg={state?.background ?? null} now={minuteNow} weather={state?.weather ?? null} dim={dim} onReady={setPhoto} />
-      {state?.weather && state.config.weatherMotion && <WeatherFx kind={state.weather.current.kind} isDay={state.weather.current.isDay} />}
+      {sky.value && sky.key && <WeatherFx key={sky.key} kind={sky.value.kind} isDay={sky.value.isDay} on={sky.on} />}
       <Stage width={w} height={h} dim={photo ? 0 : dim}>
-        {!photo && <Sky now={minuteNow} weather={state?.weather ?? null} />}
+        <div className={`sky-fade ${photo ? "off" : ""}`}>
+          <Sky now={minuteNow} weather={state?.weather ?? null} />
+        </div>
+        <div key={view.key} className={`view swap ${view.on ? "" : "off"}`}>
         {!state ? (
           <div className="boot">
-            <Clock now={now} h24={false} size={layout === "nest" ? 128 : 150} />
+            <Clock now={now} h24={false} size={layout === "nest" ? 128 : 150} plain />
           </div>
-        ) : layout === "hotel" ? (
-          <Hotel state={state} now={now} minuteNow={minuteNow} guest={guest} />
-        ) : guest ? (
-          <Guest state={state} now={now} minuteNow={minuteNow} tiles={!cameraOk} layout={layout} />
-        ) : layout === "portrait" ? (
-          <Portrait state={state} now={now} minuteNow={minuteNow} tiles={!cameraOk} />
-        ) : layout === "landscape" ? (
-          <Landscape state={state} now={now} minuteNow={minuteNow} tiles={!cameraOk} />
+        ) : shown.layout === "hotel" ? (
+          <Hotel state={state} now={now} minuteNow={minuteNow} guest={shown.guest} />
+        ) : shown.guest ? (
+          <Guest state={state} now={now} minuteNow={minuteNow} tiles={!cam.key} layout={shown.layout} />
+        ) : shown.layout === "portrait" ? (
+          <Portrait state={state} now={now} minuteNow={minuteNow} tiles={!cam.key} />
+        ) : shown.layout === "landscape" ? (
+          <Landscape state={state} now={now} minuteNow={minuteNow} tiles={!cam.key} />
         ) : (
-          <Nest state={state} now={now} minuteNow={minuteNow} tiles={!cameraOk} />
+          <Nest state={state} now={now} minuteNow={minuteNow} tiles={!cam.key} />
         )}
+        </div>
         {state && <StatusDot online={online} ha={state.ha} />}
         {state?.config.demo && <div className="demo-badge">Demo data</div>}
       </Stage>
       <ViewMenu layout={layout} guest={guest} haGuest={haGuest} screen={id} managed={!!setup && (setup.view !== null || setup.guest !== "auto")} />
-      {cameraOk && <CameraView show={camera} close={closeCamera} />}
-      {nameTag && <div className="name-tag">{nameTag}</div>}
+      {cam.value && cam.key && <CameraView key={cam.key} show={cam.value} on={cam.on} close={closeCamera} />}
+      {tag.key && <div className={`name-tag swap ${tag.on ? "" : "off"}`}>{tag.value}</div>}
     </div>
   );
 }
@@ -110,16 +122,27 @@ type ViewProps = { state: Snapshot; now: DateTime; minuteNow: DateTime; /** play
 /** Always up, unless the radar service has gone quiet and the picture would be misleading. */
 function LiveRadar({ state, now, width, height }: { state: Snapshot; now: DateTime; width: number; height: number }) {
   const newest = state.radar?.frames.at(-1);
-  if (!state.radar || !newest || now.toMillis() - newest.time > 60 * 60_000) return null;
   const { lat, lon, timezone, radarZoom } = state.config;
-  return <Radar radar={state.radar} lat={lat} lon={lon} tz={timezone} width={width} height={height} zoom={radarZoom} quiet={!!state.weather && !state.weather.precipSoon} />;
+  const fresh = !!state.radar && !!newest && now.toMillis() - newest.time <= 60 * 60_000;
+  return (
+    <Reveal show={fresh}>
+      {fresh && <Radar radar={state.radar!} lat={lat} lon={lon} tz={timezone} width={width} height={height} zoom={radarZoom} quiet={!!state.weather && !state.weather.precipSoon} />}
+    </Reveal>
+  );
 }
 
 function CalendarSection({ state, events, now, gap }: { state: Snapshot; events: CalEvent[]; now: DateTime; gap?: React.RefObject<HTMLDivElement | null> }) {
   const c = state.config;
+  const tz = c.timezone;
+  // Everything that changes what is drawn: the day, the events, and which of today's are over
+  const looks = useMemo(() => {
+    const today = now.startOf("day");
+    return `${today.toISODate()} ${events.map((e) => [e.id, e.title, e.start, e.end, e.color, onDay(e, today, tz) && eventEnd(e, tz) <= now]).join("|")}`;
+  }, [events, now, tz]);
+  const { value, on } = useSwap({ events, now }, looks, 500);
   return (
-    <section className={`cal-sec ${gap ? "snug" : ""}`}>
-      <WeeksCalendar events={events} now={now} tz={c.timezone} h24={c.clock24h} weekStartsOn={c.calendar.weekStartsOn} gap={gap} />
+    <section className={`cal-sec swap ${gap ? "snug" : ""} ${on ? "" : "off"}`}>
+      <WeeksCalendar events={value.events} now={value.now} tz={c.timezone} h24={c.clock24h} weekStartsOn={c.calendar.weekStartsOn} gap={gap} />
     </section>
   );
 }
@@ -240,23 +263,28 @@ function Hotel({ state, now, minuteNow, guest }: Omit<ViewProps, "tiles"> & { gu
 
   return (
     <div className="layout hotel">
-      <div className="h-hello">{guest ? c.guestWelcome : greeting(minuteNow.hour)}</div>
+      <div>
+        <Swap className="h-hello" k={greeting(minuteNow.hour)}>
+          {greeting(minuteNow.hour)}
+        </Swap>
+        {guest && <div className="h-welcome">{c.guestWelcome}</div>}
+      </div>
       <AttentionBar items={attentionItems(state, minuteNow, guest)} />
       <div className="gap" />
       <div className="h-main">
-        <Clock now={now} h24={c.clock24h} size={260} />
+        <Clock now={now} h24={c.clock24h} size={260} plain />
         <WeatherNow weather={state.weather} animate={c.weatherMotion} size={120} />
       </div>
       <footer className="h-foot">
         {next.length > 0 ? (
-          <div className="h-next">
+          <Swap className="h-next" k={next.map((e) => `${e.id} ${e.title} ${whenNext(e, minuteNow, c.timezone, c.clock24h)}`).join("|")}>
             {next.map((e) => (
               <div key={e.id} className="h-event" style={{ ["--c" as string]: e.color }}>
                 <div className="h-when">{whenNext(e, minuteNow, c.timezone, c.clock24h)}</div>
                 <div className="h-title">{e.title}</div>
               </div>
             ))}
-          </div>
+          </Swap>
         ) : (
           <div className="h-when">{guest ? "" : "Nothing coming up this week"}</div>
         )}
@@ -294,11 +322,9 @@ function Nest({ state, now, minuteNow }: ViewProps) {
         <h2 className="label">Today</h2>
         <TodayList events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} maxRows={4} scale={0.62} />
       </div>
-      {attention.length > 0 && (
-        <div className="n-attn">
-          <AttentionBar items={attention.slice(0, 2)} />
-        </div>
-      )}
+      <div className="n-attn">
+        <AttentionBar items={attention.slice(0, 2)} />
+      </div>
     </div>
   );
 }

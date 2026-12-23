@@ -53,7 +53,7 @@ function useStills(entity: string, every: number, on: boolean, small = false) {
 }
 
 /** A camera large over the dashboard. */
-export function CameraView({ show, close }: { show: CameraShow; close: () => void }) {
+export function CameraView({ show, on, close }: { show: CameraShow; /** false while it fades out */ on: boolean; close: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const status = useLive(video, show.entity, true);
   const live = status === "live";
@@ -67,10 +67,12 @@ export function CameraView({ show, close }: { show: CameraShow; close: () => voi
 
   const note = live ? "" : failed ? (src ? "Picture paused, reconnecting" : "Camera isn\u2019t answering") : status === "failed" ? "Snapshots" : "Starting live video";
   return (
-    <div className="cam" role="dialog" aria-label={`${show.name} camera`} onClick={close}>
+    <div className={`cam swap ${on ? "" : "off"}`} role="dialog" aria-label={`${show.name} camera`} onClick={close}>
       <figure>
-        <video ref={video} className={live ? "" : "warming"} muted playsInline />
-        {!live && (src ? <img src={src} alt="" /> : <div className="cam-wait" />)}
+        <div className="cam-media">
+          {src && <img src={src} alt="" />}
+          <video ref={video} className={live ? "" : "warming"} muted playsInline />
+        </div>
         <figcaption>
           {show.name}
           {note && <span>{note}</span>}
@@ -87,8 +89,8 @@ function CameraTile({ entity, name, on }: { entity: string; name: string; on: bo
   const { src, failed } = useStills(entity, 2000, on && !live, true);
   return (
     <figure className={failed && !live ? "stale" : ""}>
+      {src && <img src={src} alt="" />}
       <video ref={video} className={live ? "" : "warming"} muted playsInline />
-      {!live && src && <img src={src} alt="" />}
       <figcaption>
         {name}
         {!live && (failed ? <span>offline</span> : status === "failed" && <span>snapshots</span>)}
