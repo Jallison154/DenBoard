@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HOLIDAYS } from "@/lib/holidays";
+import { RADAR_ZOOM, radarMiles } from "@/lib/radar";
 import type { AdminConfig, AdminState, HouseTileKind, ScreenInfo, ScreenSetup } from "@/lib/types";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
@@ -30,6 +31,13 @@ async function call(path: string, method: string, body?: unknown): Promise<{ sta
   }
 }
 
+/** Rounded so it reads as the estimate it is: "640 miles" */
+function mapSpan(c: AdminConfig) {
+  const miles = radarMiles(c.display.radarZoom, c.location.lat);
+  const metric = c.location.units === "metric";
+  return `${(Math.round((metric ? miles * 1.609 : miles) / 20) * 20).toLocaleString()} ${metric ? "km" : "miles"}`;
+}
+
 export function Admin() {
   const [state, setState] = useState<AdminState | null>(null);
   const [error, setError] = useState("");
@@ -56,10 +64,10 @@ export function Admin() {
 /** Back to whichever view opened settings; only our own pages are allowed. */
 function backPath() {
   const from = new URLSearchParams(window.location.search).get("from") || "/";
-  return `${basePath}${["/", "/landscape", "/nest"].includes(from) ? from : "/"}`;
+  return `${basePath}${["/", "/landscape", "/hotel", "/nest"].includes(from) ? from : "/"}`;
 }
 
-const VIEW_NAMES: Record<NonNullable<ScreenSetup["view"]>, string> = { portrait: "Portrait TV", landscape: "Landscape TV", nest: "Small screen" };
+const VIEW_NAMES: Record<NonNullable<ScreenSetup["view"]>, string> = { portrait: "Portrait TV", landscape: "Landscape TV", hotel: "Hotel (landscape)", nest: "Small screen" };
 
 /** Every open dashboard, live. Changes here happen at once, without Save. */
 function ScreenList({ cameras }: { cameras: AdminState["cameras"] }) {
@@ -163,6 +171,7 @@ function ScreenName({ screen, save }: { screen: ScreenInfo; save: (name: string)
 
 function Settings({ state, refresh }: { state: AdminState; refresh: () => Promise<void> }) {
   const [c, setC] = useState<AdminConfig>(state.config);
+  const [tab, pick] = useTab();
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -189,8 +198,16 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
   const at = <T,>(list: T[], i: number, p: Partial<T>) => list.map((x, j) => (j === i ? { ...x, ...p } : x));
   const without = <T,>(list: T[], i: number) => list.filter((_, j) => j !== i);
 
-  const save = async (e: React.FormEvent) => {
+  const save = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // A blank or wrong field may be on another tab: go there first, then point at it
+    const wrong = e.currentTarget.querySelector<HTMLInputElement>("input:invalid, select:invalid");
+    if (wrong) {
+      const id = wrong.closest<HTMLElement>("[data-tab]")?.dataset.tab as TabId | undefined;
+      if (id) pick(id);
+      requestAnimationFrame(() => requestAnimationFrame(() => wrong.reportValidity()));
+      return;
+    }
     setSaving(true);
     const { status, data } = await call("/api/admin", "PUT", c);
     if (status === 200) {
@@ -209,16 +226,26 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
   const knownName = (id: string) => state.entities.find((e) => e.id === id)?.name;
   const haStatus = s.demo ? "Demo data" : !c.homeAssistant.url ? "Not set up" : !s.haToken ? "Token missing" : s.haConnected ? "Connected" : "Not connected";
 
+  // Tabs that need a look get a dot
+  const trouble: Partial<Record<TabId, boolean>> = {
+    calendars: !!s.calendarError,
+    display: bg.enabled && (!s.unsplashKey || !!s.backgroundError) && !s.demo,
+    house: !s.demo && !!c.homeAssistant.url && !s.haConnected
+  };
+
   return (
-    <form className="a-form" onSubmit={save}>
+    <form className="a-form" onSubmit={save} noValidate>
       <header className="a-head">
         <h1>Settings</h1>
         <a href={backPath()}>Back to the dashboard</a>
       </header>
       {s.demo && <p className="a-hint">This server is in demo mode. Without calendars or devices of your own, the screens show samples.</p>}
+      <Tabs tab={tab} pick={pick} trouble={trouble} />
 
+      <Panel id="screens" tab={tab}>
       <ScreenList cameras={state.cameras} />
-
+      </Panel>
+      <Panel id="calendars" tab={tab}>
       <Group title="Calendars" status={s.calendarError ? undefined : s.events != null ? `${s.events} events loaded` : undefined}>
         {s.calendarError && <p className="a-error">A calendar didn&apos;t load. {s.calendarError}</p>}
         {c.calendars.map((x, i) => (
@@ -239,7 +266,6 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
             />
             <div className="a-row">
               <Check label="Show on screens" on={x.enabled} set={(v) => edit({ calendars: at(c.calendars, i, { enabled: v }) })} />
-              <Check label="Show to guests" on={x.guestVisible} set={(v) => edit({ calendars: at(c.calendars, i, { guestVisible: v }) })} />
             </div>
           </div>
         ))}
@@ -262,10 +288,10 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
           </select>
         </Field>
       </Group>
-
-      <Group title="Screen">
+      </Panel>
+      <Panel id="display" tab={tab}>
+      <Group title="Clock and night">
         <Check label="24-hour clock" on={c.display.clock24h} set={(v) => disp({ clock24h: v })} />
-        <Check label="Weather animations" on={c.display.weatherMotion} set={(v) => disp({ weatherMotion: v })} />
         <Check label="Dim at night" on={!!nd} set={(v) => disp({ nightDim: v ? { start: "22:30", end: "06:00", level: 0.45 } : null })} />
         {nd && (
           <div className="a-cols">
@@ -280,11 +306,7 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
             </Field>
           </div>
         )}
-        <Field label="Welcome message in guest mode">
-          <input required maxLength={120} value={c.display.guestWelcome} onChange={(e) => disp({ guestWelcome: e.target.value })} />
-        </Field>
       </Group>
-
       <Group title="Background photos" status={!bg.enabled ? "Off" : !s.unsplashKey ? "Key missing" : s.backgroundTheme ? `Showing: ${s.backgroundTheme}` : undefined}>
         {!s.unsplashKey && <p className="a-hint">Add UNSPLASH_ACCESS_KEY to the server&apos;s environment variables (in Portainer, the stack&apos;s Environment variables), then redeploy. It&apos;s free at unsplash.com/developers, and V1&apos;s key works too.</p>}
         {s.backgroundError && <p className="a-error">{s.backgroundError}</p>}
@@ -317,7 +339,6 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
           </>
         )}
       </Group>
-
       <Group title="Jokes and facts">
         <div className="a-row">
           <Check label="Dad jokes" on={c.display.fun.jokes} set={(v) => disp({ fun: { ...c.display.fun, jokes: v } })} />
@@ -328,8 +349,9 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
           <Num value={Math.max(1, Math.round(c.display.funRotateSeconds / 60))} min={1} max={60} set={(v) => disp({ funRotateSeconds: v * 60 })} />
         </Field>
       </Group>
-
-      <Group title="Weather location">
+      </Panel>
+      <Panel id="weather" tab={tab}>
+      <Group title="Location">
         <div className="a-cols">
           <Field label="Name">
             <input required value={c.location.name} onChange={(e) => loc({ name: e.target.value })} />
@@ -356,15 +378,19 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
           ))}
         </datalist>
       </Group>
-
+      <Group title="Weather">
+        <Check label="Weather animations" on={c.display.weatherMotion} set={(v) => disp({ weatherMotion: v })} />
+        <Field label={`Radar map: about ${mapSpan(c)} across`}>
+          <input type="range" aria-label="Radar map zoom, from wide to close" min={RADAR_ZOOM.min} max={RADAR_ZOOM.max} step={1} value={c.display.radarZoom} onChange={(e) => disp({ radarZoom: Number(e.target.value) })} />
+        </Field>
+      </Group>
+      </Panel>
+      <Panel id="house" tab={tab}>
       <Group title="Home Assistant" status={haStatus}>
         {!s.haToken && !s.demo && <p className="a-hint">Add HOME_ASSISTANT_TOKEN to the server&apos;s environment variables (in Portainer, the stack&apos;s Environment variables), then redeploy. The token is never shown here.</p>}
         <p className="a-hint">{c.homeAssistant.url ? `Address: ${c.homeAssistant.url}` : "Add HOME_ASSISTANT_URL to the server's environment variables, then redeploy."}</p>
-        <Field label="Switch that turns on guest mode">
-          <Entity value={c.homeAssistant.guestModeEntity} set={(v) => ha({ guestModeEntity: v })} />
-        </Field>
-
-        <h3>People and vehicles</h3>
+      </Group>
+      <Group title="People and vehicles">
         {c.homeAssistant.people.map((p, i) => (
           <div className="a-row a-item" key={i}>
             <Entity required value={p.entity} set={(v) => ha({ people: at(c.homeAssistant.people, i, { entity: v, name: p.name || knownName(v) || "", vehicle: !!v && !v.startsWith("person.") }) })} />
@@ -377,8 +403,8 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
           </div>
         ))}
         <Add label="Add a person or vehicle" onClick={() => ha({ people: [...c.homeAssistant.people, { entity: "", name: "", vehicle: false }] })} />
-
-        <h3>Doors, locks and sensors</h3>
+      </Group>
+      <Group title="Doors, locks and sensors">
         {c.homeAssistant.tiles.map((t, i) => (
           <div className="a-item" key={i}>
             <div className="a-row">
@@ -401,13 +427,23 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
                   min open
                 </label>
               )}
-              <Check label="Show to guests" on={t.guestVisible} set={(v) => ha({ tiles: at(c.homeAssistant.tiles, i, { guestVisible: v }) })} />
             </div>
           </div>
         ))}
         <Add label="Add a device" onClick={() => ha({ tiles: [...c.homeAssistant.tiles, { entity: "", name: "", kind: "door", alertAfterMinutes: 10, guestVisible: false }] })} />
-
-        <h3>Cameras</h3>
+      </Group>
+      <Group title="Media players to hide from Now Playing">
+        {c.homeAssistant.hideMediaPlayers.map((m, i) => (
+          <div className="a-row a-item" key={i}>
+            <Entity required value={m} set={(v) => ha({ hideMediaPlayers: c.homeAssistant.hideMediaPlayers.map((x, j) => (j === i ? v : x)) })} />
+            <Remove what={m || "player"} onClick={() => ha({ hideMediaPlayers: without(c.homeAssistant.hideMediaPlayers, i) })} />
+          </div>
+        ))}
+        <Add label="Hide a player" onClick={() => ha({ hideMediaPlayers: [...c.homeAssistant.hideMediaPlayers, ""] })} />
+      </Group>
+      </Panel>
+      <Panel id="cameras" tab={tab}>
+      <Group title="Cameras">
         <p className="a-hint">Pick cameras that are already in Home Assistant. Up to four show along the bottom of the portrait view and down the right side of the landscape view. Add a doorbell or motion sensor to make one pop up large on every screen.</p>
         {c.homeAssistant.cameras.map((x, i) => (
           <div className="a-item" key={i}>
@@ -418,7 +454,6 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
             </div>
             <div className="a-row">
               <Entity value={x.trigger} set={(v) => ha({ cameras: at(c.homeAssistant.cameras, i, { trigger: v }) })} placeholder="Pops up when this sensor goes off (optional)" />
-              <Check label="Show to guests" on={x.guestVisible} set={(v) => ha({ cameras: at(c.homeAssistant.cameras, i, { guestVisible: v }) })} />
             </div>
           </div>
         ))}
@@ -428,6 +463,32 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
             <Num value={c.homeAssistant.cameraSeconds} min={5} max={600} set={(v) => ha({ cameraSeconds: v })} />
           </Field>
         )}
+      </Group>
+      </Panel>
+      <Panel id="guests" tab={tab}>
+      <Group title="Guest mode">
+        <Field label="Switch that turns on guest mode">
+          <Entity value={c.homeAssistant.guestModeEntity} set={(v) => ha({ guestModeEntity: v })} />
+        </Field>
+        <Field label="Welcome message in guest mode">
+          <input required maxLength={120} value={c.display.guestWelcome} onChange={(e) => disp({ guestWelcome: e.target.value })} />
+        </Field>
+      </Group>
+      <Group title="What guests can see">
+        <p className="a-hint">Guests always see the time, weather and jokes. Everything here stays private until you turn it on.</p>
+        {c.homeAssistant.cameras.length > 0 && <h3>Cameras</h3>}
+        {c.homeAssistant.cameras.map((x, i) => (
+          <Check key={i} label={x.name || x.entity} on={x.guestVisible} set={(v) => ha({ cameras: at(c.homeAssistant.cameras, i, { guestVisible: v }) })} />
+        ))}
+        {c.calendars.length > 0 && <h3>Today&apos;s events from</h3>}
+        {c.calendars.map((x, i) => (
+          <Check key={x.id} label={x.name || "Unnamed calendar"} on={x.guestVisible} set={(v) => edit({ calendars: at(c.calendars, i, { guestVisible: v }) })} />
+        ))}
+        {c.homeAssistant.tiles.some((t) => t.kind === "climate") && <h3>Inside temperature from</h3>}
+        {c.homeAssistant.tiles.map((t, i) => t.kind === "climate" && <Check key={i} label={t.name || t.entity} on={t.guestVisible} set={(v) => ha({ tiles: at(c.homeAssistant.tiles, i, { guestVisible: v }) })} />)}
+      </Group>
+      </Panel>
+
         <datalist id="cameras">
           {state.entities
             .filter((e) => e.id.startsWith("camera."))
@@ -437,15 +498,6 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
               </option>
             ))}
         </datalist>
-
-        <h3>Media players to hide from Now Playing</h3>
-        {c.homeAssistant.hideMediaPlayers.map((m, i) => (
-          <div className="a-row a-item" key={i}>
-            <Entity required value={m} set={(v) => ha({ hideMediaPlayers: c.homeAssistant.hideMediaPlayers.map((x, j) => (j === i ? v : x)) })} />
-            <Remove what={m || "player"} onClick={() => ha({ hideMediaPlayers: without(c.homeAssistant.hideMediaPlayers, i) })} />
-          </div>
-        ))}
-        <Add label="Hide a player" onClick={() => ha({ hideMediaPlayers: [...c.homeAssistant.hideMediaPlayers, ""] })} />
         <datalist id="entities">
           {state.entities.map((e) => (
             <option key={e.id} value={e.id}>
@@ -453,7 +505,6 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
             </option>
           ))}
         </datalist>
-      </Group>
 
       <div className="a-save">
         <span role="status" className={note ? (note.ok ? "ok" : "bad") : ""}>
@@ -464,6 +515,72 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
         </button>
       </div>
     </form>
+  );
+}
+
+/* ───── Tabs ───── */
+
+const TABS = [
+  ["screens", "Screens"],
+  ["calendars", "Calendars"],
+  ["display", "Display"],
+  ["weather", "Weather"],
+  ["house", "House"],
+  ["cameras", "Cameras"],
+  ["guests", "Guests"]
+] as const;
+type TabId = (typeof TABS)[number][0];
+
+/** The open tab lives in the address (/admin#cameras), so a reload or bookmark returns to it. */
+function useTab(): [TabId, (id: TabId) => void] {
+  const read = () => TABS.find(([id]) => id === window.location.hash.slice(1))?.[0] ?? "screens";
+  const [tab, setTab] = useState<TabId>(read);
+  useEffect(() => {
+    const f = () => setTab(read());
+    window.addEventListener("hashchange", f);
+    return () => window.removeEventListener("hashchange", f);
+  }, []);
+  const pick = (id: TabId) => {
+    window.history.replaceState(null, "", `#${id}`);
+    setTab(id);
+  };
+  return [tab, pick];
+}
+
+function Tabs({ tab, pick, trouble }: { tab: TabId; pick: (id: TabId) => void; trouble: Partial<Record<TabId, boolean>> }) {
+  const bar = useRef<HTMLDivElement>(null);
+  // On a phone the row scrolls sideways, so keep the open tab in sight
+  useEffect(() => {
+    const el = bar.current;
+    const on = el?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (el && on) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
+  }, [tab]);
+  const keys = (e: React.KeyboardEvent) => {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = TABS[(TABS.findIndex(([id]) => id === tab) + step + TABS.length) % TABS.length][0];
+    pick(next);
+    document.getElementById(`tab-${next}`)?.focus();
+  };
+  return (
+    <div className="a-tabs" role="tablist" aria-label="Settings" ref={bar} onKeyDown={keys}>
+      {TABS.map(([id, name]) => (
+        <button key={id} id={`tab-${id}`} type="button" role="tab" aria-selected={tab === id} aria-controls={`panel-${id}`} tabIndex={tab === id ? 0 : -1} onClick={() => pick(id)}>
+          {name}
+          {trouble[id] && <i title="Needs attention" aria-label="needs attention" role="img" />}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Closed tabs stay in the page, so half-typed fields survive switching. */
+function Panel({ id, tab, children }: { id: TabId; tab: TabId; children: React.ReactNode }) {
+  return (
+    <div id={`panel-${id}`} data-tab={id} role="tabpanel" aria-labelledby={`tab-${id}`} hidden={tab !== id}>
+      {children}
+    </div>
   );
 }
 

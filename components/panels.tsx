@@ -2,6 +2,7 @@
 
 import { useRef, useEffect, useMemo, useState } from "react";
 import { DateTime } from "luxon";
+import { radarView } from "@/lib/radar";
 import type { CalEvent, FunItem, HaEntity, RadarSlice, Snapshot, WeatherSlice } from "@/lib/types";
 import { eventEnd, eventStart, fmtTime, humanDuration, onDay } from "@/lib/time";
 import { WeatherIcon } from "./WeatherIcon";
@@ -12,11 +13,33 @@ const deg = "°";
 
 /* ───────────────────────────── Clock ───────────────────────────── */
 
+/** One character of the clock: when it changes, the old one lifts away as the new one rises in. */
+function Digit({ value }: { value: string }) {
+  const [shown, setShown] = useState({ value, old: "" });
+  if (value !== shown.value) setShown({ value, old: shown.value });
+  return (
+    <span className="digit">
+      {shown.old && (
+        <span key={`out${shown.value}`} className="digit-out" aria-hidden>
+          {shown.old}
+        </span>
+      )}
+      <span key={shown.value} className={shown.old ? "digit-in" : undefined}>
+        {shown.value}
+      </span>
+    </span>
+  );
+}
+
 export function Clock({ now, h24, size = 220 }: { now: DateTime; h24: boolean; size?: number }) {
+  const chars = [...now.toFormat(h24 ? "HH:mm" : "h:mm")];
   return (
     <div className="clock">
       <div className="clock-time" style={{ fontSize: size }}>
-        {h24 ? now.toFormat("HH:mm") : now.toFormat("h:mm")}
+        {/* Counted from the right, so 9:59 to 10:00 keeps each digit in its place */}
+        {chars.map((ch, i) => (
+          <Digit key={chars.length - i} value={ch} />
+        ))}
         {!h24 && <span className="clock-ampm" style={{ fontSize: size * 0.2 }}>{now.toFormat("a")}</span>}
       </div>
       <div className="clock-date" style={{ fontSize: Math.max(18, Math.round(size * 0.18)) }}>
@@ -76,9 +99,8 @@ export function WeekForecast({ weather, days = 6, animate = true }: { weather: W
 
 /* ──────────────────────────── Radar ───────────────────────────── */
 
-const Z = 6; // about 600 miles across the wide map, enough to see weather coming
-function project(lat: number, lon: number) {
-  const n = 256 * 2 ** Z;
+function project(lat: number, lon: number, z: number) {
+  const n = 256 * 2 ** z;
   const x = ((lon + 180) / 360) * n;
   const r = (lat * Math.PI) / 180;
   const y = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n;
@@ -87,7 +109,8 @@ function project(lat: number, lon: number) {
 
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas";
 
-export function Radar({ radar, lat, lon, tz, width, height, quiet, scale = 1.6 }: { radar: RadarSlice; lat: number; lon: number; tz: string; width: number; height: number; quiet: boolean; scale?: number }) {
+export function Radar({ radar, lat, lon, tz, width, height, quiet, zoom }: { radar: RadarSlice; lat: number; lon: number; tz: string; width: number; height: number; quiet: boolean; zoom: number }) {
+  const { z, scale } = radarView(zoom);
   const [frame, setFrame] = useState(radar.frames.length - 1);
   useEffect(() => {
     let i = 0;
@@ -99,7 +122,7 @@ export function Radar({ radar, lat, lon, tz, width, height, quiet, scale = 1.6 }
   }, [radar.frames.length]);
 
   const tiles = useMemo(() => {
-    const { x, y } = project(lat, lon);
+    const { x, y } = project(lat, lon, z);
     const halfW = width / 2 / scale;
     const halfH = height / 2 / scale;
     const out: { tx: number; ty: number; left: number; top: number }[] = [];
@@ -107,28 +130,28 @@ export function Radar({ radar, lat, lon, tz, width, height, quiet, scale = 1.6 }
       for (let ty = Math.floor((y - halfH) / 256); ty <= Math.floor((y + halfH) / 256); ty++)
         out.push({ tx, ty, left: (tx * 256 - x) * scale + width / 2, top: (ty * 256 - y) * scale + height / 2 });
     return out;
-  }, [lat, lon, width, height, scale]);
+  }, [lat, lon, width, height, z, scale]);
 
   const size = 256 * scale;
   const f = radar.frames[frame];
   return (
     <div className="radar" style={{ width, height }}>
       {tiles.map((t) => (
-        <img key={`b${t.tx}${t.ty}`} className="radar-tile" src={`${ESRI}/World_Dark_Gray_Base/MapServer/tile/${Z}/${t.ty}/${t.tx}`} style={{ left: t.left, top: t.top, width: size, height: size }} alt="" />
+        <img key={`b${z}-${t.tx}${t.ty}`} className="radar-tile" src={`${ESRI}/World_Dark_Gray_Base/MapServer/tile/${z}/${t.ty}/${t.tx}`} style={{ left: t.left, top: t.top, width: size, height: size }} alt="" />
       ))}
       {radar.frames.map((fr, i) =>
         tiles.map((t) => (
           <img
-            key={`r${i}-${t.tx}${t.ty}`}
+            key={`r${z}-${i}-${t.tx}${t.ty}`}
             className="radar-tile radar-rain"
-            src={fr.url.replace("{z}", String(Z)).replace("{x}", String(t.tx)).replace("{y}", String(t.ty))}
+            src={fr.url.replace("{z}", String(z)).replace("{x}", String(t.tx)).replace("{y}", String(t.ty))}
             style={{ left: t.left, top: t.top, width: size, height: size, opacity: i === frame ? 0.85 : 0 }}
             alt=""
           />
         ))
       )}
       {tiles.map((t) => (
-        <img key={`l${t.tx}${t.ty}`} className="radar-tile radar-places" src={`${ESRI}/World_Dark_Gray_Reference/MapServer/tile/${Z}/${t.ty}/${t.tx}`} style={{ left: t.left, top: t.top, width: size, height: size }} alt="" />
+        <img key={`l${z}-${t.tx}${t.ty}`} className="radar-tile radar-places" src={`${ESRI}/World_Dark_Gray_Reference/MapServer/tile/${z}/${t.ty}/${t.tx}`} style={{ left: t.left, top: t.top, width: size, height: size }} alt="" />
       ))}
       <div className="radar-home" style={{ left: width / 2, top: height / 2 }} />
       <div className="radar-label">
@@ -164,8 +187,6 @@ export function TodayList({
   tz,
   h24,
   maxRows = 5,
-  guest,
-  guestWelcome,
   previewTomorrow = true,
   scale = 1
 }: {
@@ -174,8 +195,6 @@ export function TodayList({
   tz: string;
   h24: boolean;
   maxRows?: number;
-  guest?: boolean;
-  guestWelcome?: string;
   /** Off where the calendar beside it already shows tomorrow */
   previewTomorrow?: boolean;
   scale?: number;
@@ -217,14 +236,6 @@ export function TodayList({
       doneCount: timed.length - upcoming.length
     };
   }, [events, now, tz, maxRows, previewTomorrow]);
-
-  if (guest && !events.length) {
-    return (
-      <div className="today" style={{ ["--k" as string]: scale }}>
-        <div className="today-welcome">{guestWelcome}</div>
-      </div>
-    );
-  }
 
   const nothingLeftToday = rows.every((r) => r.key.startsWith("t-") || r.type === "header");
   return (
@@ -369,7 +380,7 @@ export function HouseSummary({ state, guest }: { state: Snapshot; guest: boolean
   if (!wrong.length && !calm.length) return null;
   return (
     <div className="house-summary">
-      <Icon name={wrong.length ? "alert" : "check"} size={19} stroke={2.2} className={wrong.length ? "warn" : "ok"} />
+      {(wrong.length > 0 || secure.length > 0) && <Icon name={wrong.length ? "alert" : "check"} size={19} stroke={2.2} className={wrong.length ? "warn" : "ok"} />}
       <span>
         {wrong.length > 0 && <span className="warn">{wrong.join("  \u00b7  ")}</span>}
         {wrong.length > 0 && calm.length > 0 && "  \u00b7  "}

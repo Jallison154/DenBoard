@@ -58,10 +58,10 @@ export function Backdrop({ bg, now, weather, dim, onReady }: { bg: BackgroundSli
   if (!bg || !top) return null;
 
   const sun = bg.followSun ? sunState(now, weather) : { light: 1, warmth: 0 };
-  const grey = ["cloudy", "rain", "drizzle", "snow", "storm", "fog"].includes(weather?.current.kind ?? "") && bg.followSun ? 0.88 : 1;
+  const grey = ["cloudy", "rain", "drizzle", "snow", "storm", "fog"].includes(weather?.current.kind ?? "") && bg.followSun ? 0.94 : 1;
   // Pale photos (snow, sky) are held back further than dark ones
-  const tone = Math.min(1.15, Math.max(0.62, 0.45 / Math.max(0.2, luminance(top.photo.color))));
-  const level = bg.brightness * tone * grey * (0.62 + 0.38 * sun.light) * (1 - dim);
+  const tone = Math.min(1.15, Math.max(0.66, 0.5 / Math.max(0.2, luminance(top.photo.color))));
+  const level = bg.brightness * tone * grey * (0.82 + 0.38 * sun.light) * (1 - dim);
 
   return (
     <div className="backdrop">
@@ -69,7 +69,7 @@ export function Backdrop({ bg, now, weather, dim, onReady }: { bg: BackgroundSli
         <img key={l.src} src={l.src} alt="" />
       ))}
       <div className="backdrop-warm" style={{ opacity: sun.warmth * 0.16 }} />
-      <div className="backdrop-dark" style={{ opacity: 1 - Math.min(0.85, level) }} />
+      <div className="backdrop-dark" style={{ opacity: 1 - Math.min(0.9, level) }} />
       <div className="backdrop-credit">
         Photo by <a href={`${top.photo.link}?utm_source=denboard&utm_medium=referral`}>{top.photo.by}</a> on <a href="https://unsplash.com/?utm_source=denboard&utm_medium=referral">Unsplash</a>
       </div>

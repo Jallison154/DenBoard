@@ -10,7 +10,9 @@ const HEAD = 34; // day number, including the cell's top padding
 const GAP = 5; // space under each event
 const INSET = 20; // cell padding + event stripe, left and right together
 const MIN_ROW = 70;
+/** Spare height each week may take: filling a column, or sitting snug at the bottom */
 const MAX_AIR = 90;
+const SNUG_AIR = 26;
 /** Text sizes to try, biggest first. 1px is about 0.02in on the 43" TV. */
 const SIZES = [13, 12];
 /** Narrowest and widest a day column may get, as a share of the row (even would be 0.143) */
@@ -62,23 +64,34 @@ type Chip = { e: CalEvent; time: string; lines: number; size: number; short?: bo
  * This week and the next few, with the appointments written on each day.
  * Titles are written out in full at the largest size that fits all the weeks. Only when even
  * the smallest size is too big do titles shorten, and then the day ends in "+N more".
+ *
+ * With a `gap` (an empty element that takes up the layout's spare height) the calendar is only
+ * as tall as it needs to be, and grows into that gap when the weeks are busy.
  */
-export function WeeksCalendar({ events, now, tz, h24, weekStartsOn, weeks = 3 }: { events: CalEvent[]; now: DateTime; tz: string; h24: boolean; weekStartsOn: 0 | 1; weeks?: number }) {
+export function WeeksCalendar({ events, now, tz, h24, weekStartsOn, weeks = 3, gap }: { events: CalEvent[]; now: DateTime; tz: string; h24: boolean; weekStartsOn: 0 | 1; weeks?: number; gap?: React.RefObject<HTMLDivElement | null> }) {
   const ref = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0, family: "sans-serif" });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const spare = gap?.current;
     const measure = () => {
-      widths.clear();
-      setBox({ w: el.clientWidth, h: el.clientHeight, family: getComputedStyle(el).fontFamily });
+      const next = { w: el.clientWidth, h: el.clientHeight + (spare?.clientHeight ?? 0), family: getComputedStyle(el).fontFamily };
+      // Ignore rounding, or the calendar and the gap could trade a pixel back and forth forever
+      setBox((b) => (b.w === next.w && b.family === next.family && Math.abs(b.h - next.h) <= 2 ? b : next));
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
-    void document.fonts?.ready.then(measure); // widths change once the real font arrives
+    if (spare) ro.observe(spare);
+    // Widths change once the real font arrives
+    void document.fonts?.ready.then(() => {
+      widths.clear();
+      setBox((b) => ({ ...b }));
+      measure();
+    });
     return () => ro.disconnect();
-  }, []);
+  }, [gap]);
 
   const todayKey = now.toISODate();
   const rows = useMemo(() => {
@@ -200,7 +213,7 @@ export function WeeksCalendar({ events, now, tz, h24, weekStartsOn, weeks = 3 }:
   const spareH = box.h - floor * weeks;
   const wants = view.map((v) => Math.max(0, v.need - floor));
   const wanted = wants.reduce((x, y) => x + y, 0);
-  const heights = wants.map((x) => Math.floor(floor + (wanted > spareH ? (x / wanted) * spareH : x + Math.min(MAX_AIR, (spareH - wanted) / weeks))));
+  const heights = wants.map((x) => Math.floor(floor + (wanted > spareH ? (x / wanted) * spareH : x + Math.min(gap ? SNUG_AIR : MAX_AIR, (spareH - wanted) / weeks))));
 
   /** Last resort for a very full calendar: one line each, spare lines to the longest titles. */
   const squeeze = (all: Chip[], rowH: number, lanes: number, hiddenBars: number) => {
@@ -231,7 +244,7 @@ export function WeeksCalendar({ events, now, tz, h24, weekStartsOn, weeks = 3 }:
           </div>
         ))}
       </div>
-      <div className="cal-weeks" ref={ref}>
+      <div className="cal-weeks" ref={ref} style={gap && { flex: `0 1 ${heights.reduce((x, y) => x + y, 0)}px` }}>
         {box.h > 0 &&
           view.map(({ days, bars, cells }, w) => (
             <div key={days[0].toISODate()} className="cal-week" style={{ height: heights[w], gridTemplateColumns: template }}>

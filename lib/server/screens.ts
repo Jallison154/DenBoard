@@ -5,7 +5,7 @@ import { CONFIG_PATH } from "./config";
 
 /** Remembers each TV's name and chosen view in data/screens.json, and which ones are open now. */
 const FILE = path.join(path.dirname(CONFIG_PATH), "screens.json");
-const VIEWS = ["portrait", "landscape", "nest"];
+const VIEWS = ["portrait", "landscape", "hotel", "nest"];
 const GUEST = ["auto", "on", "off"];
 export const isScreenId = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9]{8,32}$/.test(v);
 export const AUTO: ScreenSetup = { name: "", view: null, guest: "auto", popups: true };

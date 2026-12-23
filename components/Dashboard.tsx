@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { DateTime } from "luxon";
 import { useDashboard, useGuestMode, useNow } from "./useDashboard";
 import { Stage } from "./Stage";
@@ -25,14 +25,15 @@ import {
   nowPlaying
 } from "./panels";
 import { WeeksCalendar } from "./WeeksCalendar";
-import { atClock } from "@/lib/time";
+import { atClock, eventEnd, eventStart, fmtTime, greeting, onDay } from "@/lib/time";
 import type { CalEvent, Snapshot } from "@/lib/types";
 
-export type Layout = "portrait" | "landscape" | "nest";
+export type Layout = "portrait" | "landscape" | "hotel" | "nest";
 
 const SIZES: Record<Layout, { w: number; h: number }> = {
   portrait: { w: 1080, h: 1920 },
   landscape: { w: 1920, h: 1080 },
+  hotel: { w: 1920, h: 1080 },
   nest: { w: 1024, h: 600 }
 };
 
@@ -81,12 +82,16 @@ function DashboardInner({ layout: address }: { layout: Layout }) {
           <div className="boot">
             <Clock now={now} h24={false} size={layout === "nest" ? 128 : 150} />
           </div>
+        ) : layout === "hotel" ? (
+          <Hotel state={state} now={now} minuteNow={minuteNow} guest={guest} />
+        ) : guest ? (
+          <Guest state={state} now={now} minuteNow={minuteNow} tiles={!cameraOk} layout={layout} />
         ) : layout === "portrait" ? (
-          <Portrait state={state} now={now} minuteNow={minuteNow} guest={guest} tiles={!cameraOk} />
+          <Portrait state={state} now={now} minuteNow={minuteNow} tiles={!cameraOk} />
         ) : layout === "landscape" ? (
-          <Landscape state={state} now={now} minuteNow={minuteNow} guest={guest} tiles={!cameraOk} />
+          <Landscape state={state} now={now} minuteNow={minuteNow} tiles={!cameraOk} />
         ) : (
-          <Nest state={state} now={now} minuteNow={minuteNow} guest={guest} tiles={!cameraOk} />
+          <Nest state={state} now={now} minuteNow={minuteNow} tiles={!cameraOk} />
         )}
         {state && <StatusDot online={online} ha={state.ha} />}
         {state?.config.demo && <div className="demo-badge">Demo data</div>}
@@ -98,18 +103,7 @@ function DashboardInner({ layout: address }: { layout: Layout }) {
   );
 }
 
-type ViewProps = { state: Snapshot; now: DateTime; minuteNow: DateTime; guest: boolean; /** play the camera tiles */ tiles: boolean };
-
-function visibleEvents(state: Snapshot, guest: boolean) {
-  const events = state.calendar?.events ?? [];
-  // Guest screens only show calendars flagged guestVisible
-  return guest ? events.filter((e) => state.config.guestCalendars.includes(e.calendar)) : events;
-}
-
-function visibleCameras(state: Snapshot, guest: boolean) {
-  const all = state.config.house.cameras;
-  return guest ? all.filter((x) => x.guestVisible) : all;
-}
+type ViewProps = { state: Snapshot; now: DateTime; minuteNow: DateTime; /** play the camera tiles */ tiles: boolean };
 
 /* ───────────── Portrait 1080×1920 — the den's 43" vertical TV ───────────── */
 
@@ -117,30 +111,28 @@ function visibleCameras(state: Snapshot, guest: boolean) {
 function LiveRadar({ state, now, width, height }: { state: Snapshot; now: DateTime; width: number; height: number }) {
   const newest = state.radar?.frames.at(-1);
   if (!state.radar || !newest || now.toMillis() - newest.time > 60 * 60_000) return null;
-  const { lat, lon, timezone } = state.config;
-  return <Radar radar={state.radar} lat={lat} lon={lon} tz={timezone} width={width} height={height} quiet={!!state.weather && !state.weather.precipSoon} />;
+  const { lat, lon, timezone, radarZoom } = state.config;
+  return <Radar radar={state.radar} lat={lat} lon={lon} tz={timezone} width={width} height={height} zoom={radarZoom} quiet={!!state.weather && !state.weather.precipSoon} />;
 }
 
-/** Guests without a shared calendar get the space back instead of an empty grid. */
-function CalendarSection({ state, events, now, guest }: { state: Snapshot; events: CalEvent[]; now: DateTime; guest: boolean }) {
-  if (guest && !events.length) return null;
+function CalendarSection({ state, events, now, gap }: { state: Snapshot; events: CalEvent[]; now: DateTime; gap?: React.RefObject<HTMLDivElement | null> }) {
   const c = state.config;
   return (
-    <section className="cal-sec">
-      <WeeksCalendar events={events} now={now} tz={c.timezone} h24={c.clock24h} weekStartsOn={c.calendar.weekStartsOn} />
+    <section className={`cal-sec ${gap ? "snug" : ""}`}>
+      <WeeksCalendar events={events} now={now} tz={c.timezone} h24={c.clock24h} weekStartsOn={c.calendar.weekStartsOn} gap={gap} />
     </section>
   );
 }
 
-function HouseFooter({ state, guest, avatar }: { state: Snapshot; guest: boolean; avatar: number }) {
+function HouseFooter({ state, avatar }: { state: Snapshot; avatar: number }) {
   if (!state.ha.configured) return null;
   const playing = nowPlaying(state);
   return (
     <>
       <div className="house">
-        {!guest && <People state={state} size={avatar} />}
+        <People state={state} size={avatar} />
         <div className="house-right">
-          <HouseSummary state={state} guest={guest} />
+          <HouseSummary state={state} guest={false} />
         </div>
       </div>
       <NowPlaying players={playing} />
@@ -148,10 +140,11 @@ function HouseFooter({ state, guest, avatar }: { state: Snapshot; guest: boolean
   );
 }
 
-function Portrait({ state, now, minuteNow, guest, tiles }: ViewProps) {
+function Portrait({ state, now, minuteNow, tiles }: ViewProps) {
   const c = state.config;
-  const events = visibleEvents(state, guest);
-  const attention = attentionItems(state, minuteNow, guest);
+  const events = state.calendar?.events ?? [];
+  const attention = attentionItems(state, minuteNow, false);
+  const gap = useRef<HTMLDivElement>(null);
 
   return (
     <div className="layout portrait">
@@ -162,24 +155,26 @@ function Portrait({ state, now, minuteNow, guest, tiles }: ViewProps) {
 
       <AttentionBar items={attention} />
 
-      {guest && !events.length && <div className="welcome">{c.guestWelcome}</div>}
-      <section className="sec" hidden={guest && !events.length}>
+      <section className="sec">
         <h2 className="label">Today</h2>
-        <TodayList events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} maxRows={4} guest={guest} guestWelcome={c.guestWelcome} previewTomorrow={guest} scale={0.6} />
+        <TodayList events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} maxRows={4} previewTomorrow={false} scale={0.6} />
       </section>
+
+      {/* Today stays up top; everything from here down sits at the bottom of the screen */}
+      <div className="gap" ref={gap} />
 
       <section className="sec">
         <WeekForecast weather={state.weather} days={6} animate={c.weatherMotion} />
       </section>
 
-      <CalendarSection state={state} events={events} now={minuteNow} guest={guest} />
+      <LiveRadar state={state} now={minuteNow} width={972} height={230} />
 
-      <LiveRadar state={state} now={minuteNow} width={952} height={230} />
+      <CalendarSection state={state} events={events} now={minuteNow} gap={gap} />
 
       <footer className="sec foot">
-        <HouseFooter state={state} guest={guest} avatar={40} />
+        <HouseFooter state={state} avatar={40} />
         {state.fun && <FunCard items={state.fun.items} rotateSeconds={c.funRotateSeconds} scale={0.7} />}
-        <CameraRow cameras={visibleCameras(state, guest)} on={tiles} />
+        <CameraRow cameras={state.config.house.cameras} on={tiles} />
       </footer>
     </div>
   );
@@ -187,12 +182,12 @@ function Portrait({ state, now, minuteNow, guest, tiles }: ViewProps) {
 
 /* ───────────── Landscape 1920×1080 — other TVs ───────────── */
 
-function Landscape({ state, now, minuteNow, guest, tiles }: ViewProps) {
+function Landscape({ state, now, minuteNow, tiles }: ViewProps) {
   const c = state.config;
-  const events = visibleEvents(state, guest);
-  const attention = attentionItems(state, minuteNow, guest);
+  const events = state.calendar?.events ?? [];
+  const attention = attentionItems(state, minuteNow, false);
 
-  const cameras = visibleCameras(state, guest);
+  const cameras = state.config.house.cameras;
 
   return (
     <div className={`layout landscape ${cameras.length ? "with-cams" : ""}`}>
@@ -202,10 +197,9 @@ function Landscape({ state, now, minuteNow, guest, tiles }: ViewProps) {
         <section className="sec">
           <WeekForecast weather={state.weather} days={cameras.length ? 4 : 5} animate={c.weatherMotion} />
         </section>
-        {guest && !events.length && <div className="welcome">{c.guestWelcome}</div>}
-        <section className="sec" hidden={guest && !events.length}>
+        <section className="sec">
           <h2 className="label">Today</h2>
-          <TodayList events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} maxRows={3} guest={guest} guestWelcome={c.guestWelcome} previewTomorrow={guest} scale={cameras.length ? 0.5 : 0.54} />
+          <TodayList events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} maxRows={3} previewTomorrow={false} scale={cameras.length ? 0.5 : 0.54} />
         </section>
         {!cameras.length && <LiveRadar state={state} now={minuteNow} width={560} height={200} />}
         {state.fun && (
@@ -216,9 +210,9 @@ function Landscape({ state, now, minuteNow, guest, tiles }: ViewProps) {
       </div>
       <div className="l-right">
         <AttentionBar items={attention} />
-        <CalendarSection state={state} events={events} now={minuteNow} guest={guest} />
+        <CalendarSection state={state} events={events} now={minuteNow} />
         <footer className="sec foot">
-          <HouseFooter state={state} guest={guest} avatar={36} />
+          <HouseFooter state={state} avatar={36} />
         </footer>
       </div>
       {cameras.length > 0 && (
@@ -231,12 +225,65 @@ function Landscape({ state, now, minuteNow, guest, tiles }: ViewProps) {
   );
 }
 
+/* ───────────── Hotel 1920×1080 — a hold screen for landscape TVs ───────────── */
+
+/** The photo does the work here. Time and weather large, then only what's next and who's home. */
+function Hotel({ state, now, minuteNow, guest }: Omit<ViewProps, "tiles"> & { guest: boolean }) {
+  const c = state.config;
+  const all = state.calendar?.events ?? [];
+  const events = guest ? all.filter((e) => c.guestCalendars.includes(e.calendar)) : all;
+  const soon = minuteNow.startOf("day").plus({ days: 7 });
+  const next = events
+    .filter((e) => eventEnd(e, c.timezone) > minuteNow && eventStart(e, c.timezone) < soon)
+    .sort((a, b) => eventStart(a, c.timezone).toMillis() - eventStart(b, c.timezone).toMillis())
+    .slice(0, 3);
+
+  return (
+    <div className="layout hotel">
+      <div className="h-hello">{guest ? c.guestWelcome : greeting(minuteNow.hour)}</div>
+      <AttentionBar items={attentionItems(state, minuteNow, guest)} />
+      <div className="gap" />
+      <div className="h-main">
+        <Clock now={now} h24={c.clock24h} size={260} />
+        <WeatherNow weather={state.weather} animate={c.weatherMotion} size={120} />
+      </div>
+      <footer className="h-foot">
+        {next.length > 0 ? (
+          <div className="h-next">
+            {next.map((e) => (
+              <div key={e.id} className="h-event" style={{ ["--c" as string]: e.color }}>
+                <div className="h-when">{whenNext(e, minuteNow, c.timezone, c.clock24h)}</div>
+                <div className="h-title">{e.title}</div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="h-when">{guest ? "" : "Nothing coming up this week"}</div>
+        )}
+        <div className="h-house">
+          {!guest && <People state={state} size={52} />}
+          <HouseSummary state={state} guest={guest} />
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+/** "Now", "6:30 PM", "Tomorrow 9:00 AM", "Friday" */
+function whenNext(e: CalEvent, now: DateTime, tz: string, h24: boolean) {
+  const start = eventStart(e, tz);
+  if (start <= now) return e.allDay ? "Today" : "Now";
+  const days = Math.round(start.startOf("day").diff(now.startOf("day"), "days").days);
+  const day = days === 0 ? "" : days === 1 ? "Tomorrow" : start.toFormat("cccc");
+  return e.allDay ? day || "Today" : `${day} ${fmtTime(start, h24)}`.trim();
+}
+
 /* ───────────── Nest Hub / small 1024×600 ───────────── */
 
-function Nest({ state, now, minuteNow, guest }: ViewProps) {
+function Nest({ state, now, minuteNow }: ViewProps) {
   const c = state.config;
-  const events = visibleEvents(state, guest);
-  const attention = attentionItems(state, minuteNow, guest);
+  const events = state.calendar?.events ?? [];
+  const attention = attentionItems(state, minuteNow, false);
   return (
     <div className="layout nest">
       <div className="n-left">
@@ -245,13 +292,54 @@ function Nest({ state, now, minuteNow, guest }: ViewProps) {
       </div>
       <div className="n-right">
         <h2 className="label">Today</h2>
-        <TodayList events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} maxRows={4} guest={guest} guestWelcome={c.guestWelcome} scale={0.62} />
+        <TodayList events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} maxRows={4} scale={0.62} />
       </div>
       {attention.length > 0 && (
         <div className="n-attn">
           <AttentionBar items={attention.slice(0, 2)} />
         </div>
       )}
+    </div>
+  );
+}
+
+/* ───────────── Guests, on any screen ───────────── */
+
+/**
+ * For visitors: the time, the weather, a joke and the cameras, with room for the photo.
+ * Nothing about the family shows unless it was picked under Guests in settings.
+ */
+function Guest({ state, now, minuteNow, tiles, layout }: ViewProps & { layout: Exclude<Layout, "hotel"> }) {
+  const c = state.config;
+  const small = layout === "nest";
+  const today = minuteNow.startOf("day");
+  const events = (state.calendar?.events ?? []).filter((e) => c.guestCalendars.includes(e.calendar));
+  const plans = events.some((e) => onDay(e, today, c.timezone) && (e.allDay || eventEnd(e, c.timezone) > minuteNow));
+  const jokes = state.fun?.items.filter((x) => x.kind === "joke") ?? [];
+  const cameras = small ? [] : c.house.cameras.filter((x) => x.guestVisible);
+  const sizes = { portrait: [250, 104], landscape: [190, 84], nest: [150, 64] }[layout];
+
+  return (
+    <div className={`layout guest guest-${layout}`}>
+      <header className="g-top">
+        <Clock now={now} h24={c.clock24h} size={sizes[0]} />
+        <div className="g-weather">
+          <WeatherNow weather={state.weather} animate={c.weatherMotion} size={sizes[1]} />
+          <HouseSummary state={state} guest />
+        </div>
+      </header>
+      <AttentionBar items={attentionItems(state, minuteNow, true)} />
+      <div className="g-welcome">{c.guestWelcome}</div>
+      <div className="gap" />
+      {plans && !small && (
+        <section>
+          <h2 className="label">Today</h2>
+          <TodayList events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} maxRows={3} previewTomorrow={false} scale={0.6} />
+        </section>
+      )}
+      {!small && <WeekForecast weather={state.weather} days={6} animate={c.weatherMotion} />}
+      {jokes.length > 0 && <FunCard items={jokes} rotateSeconds={c.funRotateSeconds} scale={small ? 0.8 : 1} />}
+      <CameraRow cameras={cameras} on={tiles} feature={layout === "portrait"} />
     </div>
   );
 }

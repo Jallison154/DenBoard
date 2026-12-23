@@ -57,6 +57,8 @@ export type DenBoardConfig = {
     clock24h: boolean;
     /** Soft snow, rain, cloud and stars behind the text */
     weatherMotion: boolean;
+    /** Radar map: 1 (widest) to 9 (closest) */
+    radarZoom: number;
     /** Shown in the Today panel on guest screens */
     guestWelcome: string;
     nightDim: { start: string; end: string; level: number } | null;
@@ -119,6 +121,7 @@ export function defaultConfig(): DenBoardConfig {
     display: {
       clock24h: false,
       weatherMotion: true,
+      radarZoom: 5,
       guestWelcome: "Welcome! Make yourself at home.",
       nightDim: { start: "22:30", end: "06:00", level: 0.45 },
       funRotateSeconds: 3600,
@@ -278,6 +281,7 @@ export function toPublicConfig(c: DenBoardConfig): DisplayConfigPublic {
     funRotateSeconds: c.display.funRotateSeconds,
     clock24h: c.display.clock24h,
     weatherMotion: c.display.weatherMotion,
+    radarZoom: c.display.radarZoom,
     house,
     demo: isDemo()
   };

@@ -7,6 +7,7 @@ const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const VIEWS: { layout: Layout; path: string; name: string; w: number; h: number }[] = [
   { layout: "portrait", path: "/", name: "Portrait TV", w: 12, h: 20 },
   { layout: "landscape", path: "/landscape", name: "Landscape TV", w: 20, h: 12 },
+  { layout: "hotel", path: "/hotel", name: "Hotel", w: 20, h: 12 },
   { layout: "nest", path: "/nest", name: "Small screen", w: 16, h: 11 }
 ];
 

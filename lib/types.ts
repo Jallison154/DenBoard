@@ -121,6 +121,7 @@ export type DisplayConfigPublic = {
   funRotateSeconds: number;
   clock24h: boolean;
   weatherMotion: boolean;
+  radarZoom: number;
   house: HouseConfigPublic;
   demo: boolean;
 };
@@ -171,7 +172,7 @@ export type CameraShow = { entity: string; name: string; seconds: number; guestV
 export type ScreenSetup = {
   name: string;
   /** null = whatever address the TV has open */
-  view: "portrait" | "landscape" | "nest" | null;
+  view: "portrait" | "landscape" | "hotel" | "nest" | null;
   /** auto = follow the Home Assistant toggle */
   guest: "auto" | "on" | "off";
   /** Let cameras pop up by themselves here */
@@ -199,6 +200,7 @@ export type AdminConfig = {
   display: {
     clock24h: boolean;
     weatherMotion: boolean;
+    radarZoom: number;
     guestWelcome: string;
     nightDim: { start: string; end: string; level: number } | null;
     funRotateSeconds: number;

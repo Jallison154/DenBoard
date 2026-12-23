@@ -13,7 +13,7 @@ as small dots. Everything is readable from 6–10 ft.
 - **Responds to what's happening.** The Today list counts down to the next event and
   highlights the one happening now with a progress bar. Unlocked doors or an open garage
   rise to an alert bar after a delay you set. Now Playing appears when media is playing.
-  A small radar map is always up. Severe NWS alerts pulse red.
+  A small radar map is always up; set its zoom in settings. Severe NWS alerts pulse red.
 - **Correct recurring events.** It uses ical.js, so BYDAY, EXDATE, moved or cancelled
   instances, and DST all work. V1's parser only handled simple FREQ rules.
 - **Quiet background.** Near-black with one soft wash of color that follows the sun and
@@ -31,17 +31,18 @@ as small dots. Everything is readable from 6–10 ft.
 | --- | --- | --- |
 | `/` | 1080×1920 portrait | Den's vertical 4K Samsung |
 | `/landscape` | 1920×1080 | Other TVs |
+| `/hotel` | 1920×1080 | A calm hold screen: photo, clock, weather, what's next, who's home |
 | `/nest` | 1024×600 | Nest Hub / small displays |
 
 Add `?guest=1` to any screen to force guest mode, or toggle the HA entity
-`input_boolean.denboard_guest_mode`. Guest mode hides people, lock alerts, and every
-calendar not marked `"guestVisible": true`. V1 URLs (`/portrait/home`, `/tv/home`,
+`input_boolean.denboard_guest_mode`. Guests get their own layout: time, date, weather, a joke,
+and whichever cameras and calendars are turned on under **Guests** in settings. V1 URLs (`/portrait/home`, `/tv/home`,
 `/nest/home`) redirect to the new ones.
 
 ## Settings
 
-Open `/admin` from any phone or computer on the network. It changes calendars, background
-photos, screen options, location, and Home Assistant devices, and every TV updates on save.
+Open `/admin` from any phone or computer on the network. Tabs cover screens, calendars, display,
+weather, house, cameras, and guests, and every TV updates on save.
 
 **Your screens** lists every dashboard that is open right now. Name each one, then change its
 view or guest mode from there; the TV switches instantly and remembers it (`data/screens.json`)

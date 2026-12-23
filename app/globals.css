@@ -224,10 +224,10 @@ h2 {
 @keyframes fx-star {
   0%,
   100% {
-    opacity: 0.12;
+    opacity: 0.2;
   }
   50% {
-    opacity: 0.55;
+    opacity: 0.9;
   }
 }
 .fx-sun {
@@ -235,7 +235,7 @@ h2 {
   top: -20vmin;
   width: 90vmin;
   height: 90vmin;
-  background: radial-gradient(closest-side, rgba(255, 214, 140, 0.22), transparent);
+  background: radial-gradient(closest-side, rgba(255, 214, 140, 0.4), transparent);
   animation: fx-glow 14s ease-in-out infinite alternate;
 }
 @keyframes fx-glow {
@@ -262,7 +262,7 @@ h2 {
     opacity: 0;
   }
   96% {
-    opacity: 0.09;
+    opacity: 0.18;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -306,6 +306,34 @@ h2 {
   font-weight: 300;
   line-height: 0.92;
   letter-spacing: -0.04em;
+}
+.digit {
+  position: relative;
+  display: inline-block;
+}
+.digit > span {
+  display: inline-block;
+}
+.digit-out {
+  position: absolute;
+  left: 0;
+  top: 0;
+  animation: digit-out 0.7s cubic-bezier(0.5, 0, 0.75, 0) forwards;
+}
+.digit-in {
+  animation: digit-in 0.9s 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes digit-out {
+  to {
+    transform: translateY(-38%);
+    opacity: 0;
+  }
+}
+@keyframes digit-in {
+  from {
+    transform: translateY(38%);
+    opacity: 0;
+  }
 }
 .clock-ampm {
   font-weight: 400;
@@ -500,18 +528,11 @@ h2 {
   color: var(--faint);
   margin: calc(22px * var(--k)) 0 calc(4px * var(--k));
 }
-.today-quiet,
-.today-welcome {
+.today-quiet {
   font-size: calc(36px * var(--k));
   color: var(--muted);
   font-weight: 400;
   padding: calc(8px * var(--k)) 0 calc(6px * var(--k));
-}
-.today-welcome {
-  font-family: var(--font-display);
-  font-size: calc(48px * var(--k));
-  color: var(--text);
-  font-weight: 300;
 }
 .today-more {
   font-size: calc(23px * var(--k));
@@ -522,6 +543,19 @@ h2 {
 /* ───── Three-week calendar (sizes mirrored in WeeksCalendar.tsx) ───── */
 .cal-sec {
   flex: 1;
+  min-height: 0;
+}
+.cal-sec.snug {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+.gap {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.cal-sec.snug .cal {
+  height: auto;
   min-height: 0;
 }
 .cal {
@@ -539,9 +573,6 @@ h2 {
   font-size: 13px;
   font-weight: 600;
   color: var(--muted);
-}
-.portrait .cal-sec {
-  margin: 0 -30px; /* wider days, so titles wrap less */
 }
 .cal-dow .on {
   color: var(--text);
@@ -851,7 +882,7 @@ h2 {
 
 /* ═════ Portrait 1080×1920 ═════ */
 .portrait {
-  padding: 70px 64px 46px;
+  padding: 54px; /* 5% of the width, on every side */
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -873,7 +904,7 @@ h2 {
 
 /* ═════ Landscape 1920×1080 ═════ */
 .landscape {
-  padding: 56px 72px 52px;
+  padding: 54px;
   display: grid;
   grid-template-columns: 560px minmax(0, 1fr);
   column-gap: 64px;
@@ -881,8 +912,6 @@ h2 {
 .landscape.with-cams {
   grid-template-columns: 340px minmax(0, 1fr) 380px;
   column-gap: 38px;
-  padding-left: 52px;
-  padding-right: 40px;
 }
 .l-cams {
   display: flex;
@@ -922,7 +951,7 @@ h2 {
 
 /* ═════ Nest 1024×600 ═════ */
 .nest {
-  padding: 48px 56px;
+  padding: 40px 51px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-template-rows: 1fr auto;
@@ -1097,7 +1126,7 @@ body.pointer {
   --hair: rgba(255, 255, 255, 0.2);
 }
 .on-photo .stage {
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7), 0 0 14px rgba(0, 0, 0, 0.45);
 }
 .on-photo .cal-num span,
 .on-photo .cal-cell.today .cal-num span {
@@ -1118,14 +1147,6 @@ body.pointer {
 .on-photo .cal-cell.past,
 .on-photo .cal-bar.past {
   opacity: 0.55;
-}
-.welcome {
-  font-family: var(--font-display);
-  font-weight: 300;
-  font-size: 59px;
-  line-height: 1.12;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
 }
 .name-tag {
   position: fixed;
@@ -1228,4 +1249,142 @@ body.pointer {
   width: 2px;
   height: 2px;
   opacity: 0;
+}
+
+/* ═════ Guests ═════ */
+.guest {
+  padding: 54px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+.g-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 34px;
+  text-align: center;
+}
+.g-weather {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.g-weather .weather-now {
+  align-items: center;
+}
+.g-welcome {
+  text-align: center;
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: 40px;
+  line-height: 1.2;
+}
+.guest .attention {
+  justify-content: center;
+}
+.guest .fun {
+  text-align: center;
+}
+.cam-row.feature {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.cam-row.feature.odd figure:first-child {
+  grid-column: 1 / -1;
+}
+.guest-landscape {
+  gap: 26px;
+}
+.guest-landscape .g-top {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-start;
+  text-align: left;
+}
+.guest-landscape .g-weather,
+.guest-landscape .g-weather .weather-now {
+  align-items: flex-end;
+}
+.guest-landscape .cam-row {
+  display: flex;
+  justify-content: center;
+}
+.guest-landscape .cam-row figure {
+  flex: 0 1 489px;
+}
+.guest-nest {
+  padding: 40px 51px;
+  gap: 18px;
+}
+.guest-nest .g-top {
+  gap: 18px;
+}
+.guest-nest .g-welcome {
+  font-size: 28px;
+}
+
+/* ═════ Hotel 1920×1080 ═════ */
+.hotel {
+  padding: 54px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+.h-hello {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: 52px;
+  line-height: 1.2;
+}
+.h-main {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+.h-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 60px;
+  padding-top: 32px;
+  border-top: 1px solid var(--hair);
+}
+.h-next {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px;
+}
+.h-event {
+  border-left: 3px solid var(--c);
+  padding-left: 18px;
+}
+.h-when {
+  font-size: 22px;
+  color: var(--muted);
+}
+.h-title {
+  margin-top: 4px;
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.h-house {
+  flex: none;
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 20px;
+}
+.hotel .person-name {
+  font-size: 22px;
+}
+.hotel .person-where {
+  font-size: 18px;
+}
+.hotel .house-summary {
+  font-size: 22px;
 }

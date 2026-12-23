@@ -1,3 +1,4 @@
+import { RADAR_ZOOM } from "../radar";
 import fs from "fs";
 import { DateTime } from "luxon";
 import type { AdminConfig, HouseTileKind } from "../types";
@@ -134,6 +135,7 @@ export function mergeAdminConfig(input: AdminConfig, current: DenBoardConfig): D
     display: {
       clock24h: !!d.clock24h,
       weatherMotion: !!d.weatherMotion,
+      radarZoom: number(d.radarZoom ?? current.display.radarZoom, "Radar zoom", RADAR_ZOOM.min, RADAR_ZOOM.max),
       guestWelcome: text(d.guestWelcome, "Guest welcome message", 120),
       nightDim: d.nightDim
         ? { start: clock(d.nightDim.start, "Dim start"), end: clock(d.nightDim.end, "Dim end"), level: number(d.nightDim.level, "Night brightness", 0.15, 1) }
