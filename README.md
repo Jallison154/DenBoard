@@ -38,6 +38,30 @@ Add `?guest=1` to any screen to force guest mode, or toggle the HA entity
 calendar not marked `"guestVisible": true`. V1 URLs (`/portrait/home`, `/tv/home`,
 `/nest/home`) redirect to the new ones.
 
+## Settings
+
+Open `/admin` from any phone or computer on the network. It changes calendars, background
+photos, screen options, location, and Home Assistant devices, and every TV updates on save.
+
+**Your screens** lists every dashboard that is open right now. Name each one, then change its
+view or guest mode from there; the TV switches instantly and remembers it (`data/screens.json`)
+whatever address it was opened with. "Which one?" shows the name on that TV.
+
+There is no login, so keep DenBoard on your home network. Saved calendar links and the Home
+Assistant token are never sent to the browser. On a computer, moving the mouse over a dashboard
+also reveals a menu button in the top-right corner.
+
+### Background photos
+
+Set `UNSPLASH_ACCESS_KEY` in `.env`, or in the stack's Environment variables in Portainer. Holiday photos show in season (New Year, Valentine's,
+St. Patrick's, Easter, July 4, Halloween, Thanksgiving, Christmas); the rest of the year uses
+your keywords, starting with "mountains". Photos match and dim with the light outside.
+
+### Guest mode from Home Assistant
+
+Create a Toggle helper named "DenBoard guest mode" (Settings → Devices & services → Helpers).
+Its entity, `input_boolean.denboard_guest_mode`, switches every screen set to follow it.
+
 ## Setup
 
 ```bash

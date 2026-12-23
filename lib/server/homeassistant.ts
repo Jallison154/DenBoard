@@ -83,6 +83,7 @@ export class HaClient {
 
   stop() {
     this.stopped = true;
+    if (this.flushTimer) clearTimeout(this.flushTimer);
     this.ws?.close();
   }
 
@@ -132,23 +133,25 @@ export class HaClient {
           if (Array.isArray(msg.result)) {
             // get_states response: full refresh of the watched set
             this.states.clear();
-            const all = (msg.result as RawState[]).filter((s) => this.opts.isWatched(s.entity_id)).map(trimState);
-            for (const e of all) this.states.set(e.id, e);
-            this.opts.onEntities(all);
+            // Keep all of them: settings can start watching any entity later without a reconnect
+            for (const e of (msg.result as RawState[]).map(trimState)) this.states.set(e.id, e);
+            this.opts.onEntities([...this.states.values()].filter((e) => this.opts.isWatched(e.id)));
           }
           break;
         case "event": {
           const data = msg.event?.data;
           const id = data?.entity_id;
-          if (!id || !this.opts.isWatched(id)) return;
+          if (!id) return;
+          const watched = this.opts.isWatched(id);
           if (!data.new_state) {
             this.states.delete(id);
-            this.queue({ id, state: "unavailable", name: id, changed: Date.now(), attrs: {} });
+            if (watched) this.queue({ id, state: "unavailable", name: id, changed: Date.now(), attrs: {} });
             return;
           }
           const e = trimState(data.new_state);
           const prev = this.states.get(id);
           this.states.set(id, e);
+          if (!watched) return;
           // Ignore attribute churn that screens don't show (e.g. media position ticks)
           if (prev && prev.state === e.state && sameAttrs(prev, e)) return;
           this.queue(e);
@@ -201,6 +204,7 @@ export class HaClient {
   private setConnected(v: boolean) {
     if (this.connected === v) return;
     this.connected = v;
+    if (this.stopped) return; // a replacement client reports from here on
     this.opts.onConnection(v);
   }
 

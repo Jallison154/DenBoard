@@ -47,7 +47,6 @@ h2 {
   position: fixed;
   inset: 0;
   overflow: hidden;
-  background: var(--bg);
 }
 .stage {
   position: absolute;
@@ -55,7 +54,7 @@ h2 {
   top: 50%;
   transform-origin: center center;
   overflow: hidden;
-  transition: opacity 0.6s, transform 2s ease;
+  transition: opacity 0.6s;
 }
 .dimmer {
   position: absolute;
@@ -162,6 +161,119 @@ h2 {
   }
 }
 
+.wx-anim .wx-cloud {
+  animation: cloud 9s ease-in-out infinite alternate;
+}
+@keyframes cloud {
+  from {
+    translate: -1.5px 0;
+  }
+  to {
+    translate: 2px 0;
+  }
+}
+.wx-anim .wx-fog {
+  animation: cloud 5s ease-in-out infinite alternate;
+}
+
+/* ───── Weather behind the dashboard (WeatherFx.tsx) ───── */
+.fx {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.fx i,
+.fx b {
+  position: absolute;
+  display: block;
+}
+@keyframes fx-snow {
+  0% {
+    transform: translate(0, -5vh);
+  }
+  25% {
+    transform: translate(1.6vmin, 22vh);
+  }
+  50% {
+    transform: translate(0, 50vh);
+  }
+  75% {
+    transform: translate(-1.6vmin, 78vh);
+  }
+  100% {
+    transform: translate(0, 105vh);
+  }
+}
+@keyframes fx-rain {
+  from {
+    transform: translate(0, -12vh) rotate(6deg);
+  }
+  to {
+    transform: translate(-11vh, 105vh) rotate(6deg);
+  }
+}
+@keyframes fx-drift {
+  from {
+    transform: translateX(-120vmax);
+  }
+  to {
+    transform: translateX(100vw);
+  }
+}
+@keyframes fx-star {
+  0%,
+  100% {
+    opacity: 0.12;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+.fx-sun {
+  right: -20vmin;
+  top: -20vmin;
+  width: 90vmin;
+  height: 90vmin;
+  background: radial-gradient(closest-side, rgba(255, 214, 140, 0.22), transparent);
+  animation: fx-glow 14s ease-in-out infinite alternate;
+}
+@keyframes fx-glow {
+  from {
+    opacity: 0.55;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+.fx-flash {
+  inset: 0;
+  background: #cfdcff;
+  opacity: 0;
+  animation: fx-flash 23s linear infinite;
+}
+/* One soft swell, not a strobe */
+@keyframes fx-flash {
+  0%,
+  94%,
+  100% {
+    opacity: 0;
+  }
+  96% {
+    opacity: 0.09;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx {
+    display: none;
+  }
+  .wx-anim * {
+    animation: none !important;
+  }
+}
+
 /* ───── Shared ───── */
 .layout {
   position: absolute;
@@ -230,7 +342,6 @@ h2 {
 }
 .week {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
 }
 .week-day {
   display: flex;
@@ -269,6 +380,9 @@ h2 {
 .radar-tile {
   position: absolute;
   max-width: none;
+}
+.radar-tile:not(.radar-rain) {
+  opacity: 0.45;
 }
 .radar-rain {
   transition: opacity 0.25s;
@@ -321,9 +435,11 @@ h2 {
   font-size: calc(40px * var(--k));
   font-weight: 500;
   line-height: 1.2;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .today-status {
   font-size: calc(25px * var(--k));
@@ -384,112 +500,150 @@ h2 {
   padding-top: 8px;
 }
 
-/* ───── Coming up ───── */
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
-  column-gap: 64px;
+/* ───── Three-week calendar (sizes mirrored in WeeksCalendar.tsx) ───── */
+.cal-sec {
+  flex: 1;
+  min-height: 0;
 }
-.agenda {
+.cal {
+  height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 24px;
 }
-.agenda-date {
-  font-size: 24px;
-  font-weight: 600;
-  margin-bottom: 8px;
-}
-.agenda-date span {
-  margin-left: 12px;
-  font-weight: 400;
-  color: var(--faint);
-}
-.agenda-item {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 4px 0;
-}
-.agenda-item .dot {
-  width: 11px;
-  height: 11px;
-}
-.agenda-title {
-  font-size: 28px;
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.agenda-time {
-  font-size: 22px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.agenda-empty {
-  font-size: 28px;
-  color: var(--faint);
-}
-
-/* ───── Mini month ───── */
-.mini-grid {
+.cal-dow {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  row-gap: 6px;
-}
-.mini-dow {
-  text-align: center;
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--faint);
   padding-bottom: 10px;
 }
-.mini-cell {
-  height: 50px;
+.cal-dow div {
+  padding-left: 10px;
+  font-size: 21px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.portrait .cal-sec {
+  margin: 0 -30px; /* wider days, so titles wrap less */
+}
+.cal-dow .on {
+  color: var(--text);
+}
+.cal-weeks {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
 }
-.mini-num {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
+.cal-week {
+  flex: none;
+  position: relative;
   display: grid;
-  place-items: center;
-  font-size: 22px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-top: 1px solid var(--hair);
+}
+.cal-cell {
+  min-width: 0;
+  overflow: hidden;
+  padding: 6px 2px 0 5px;
+}
+.cal-cell.today {
+  background: rgba(255, 255, 255, 0.045);
+}
+.cal-num {
+  height: 40px;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 25px;
   font-weight: 500;
 }
-.mini-cell.past .mini-num {
-  color: var(--faint);
+.cal-num span {
+  min-width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
 }
-.mini-cell.out {
-  visibility: hidden;
+.cal-num em {
+  font-style: normal;
+  font-size: 20px;
+  line-height: 36px;
+  color: var(--muted);
 }
-.mini-cell.today .mini-num {
+.cal-cell.today .cal-num span {
+  border-radius: 50%;
   background: var(--text);
   color: var(--bg);
   font-weight: 700;
 }
-.mini-dots {
-  display: flex;
-  gap: 4px;
-  height: 6px;
-  margin-top: -4px;
+.cal-cell.past,
+.cal-bar.past {
+  opacity: 0.35;
 }
-.mini-dots i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
+.cal-ev {
+  margin: 0 0 7px 2px;
+  padding-left: 9px;
+  border-left: 4px solid var(--c);
+  border-radius: 2px;
 }
-.mini-cell.past .mini-dots {
-  opacity: 0.4;
+.cal .cal-ev.one .cal-ev-text {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.mini-cell.today .mini-dots {
-  display: none;
+.cal-ev-text {
+  font-size: 20px;
+  line-height: 25px;
+  font-weight: 500;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+.cal-ev-text b {
+  font-weight: 500;
+  color: var(--muted);
+}
+.cal-more {
+  padding-left: 15px;
+  font-size: 19px;
+  line-height: 25px;
+  color: var(--muted);
+}
+.cal-bar {
+  position: absolute;
+  padding: 0 4px;
+}
+.cal-bar div {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  /* no color-mix(): TV browsers before Chromium 111 lack it */
+  background: linear-gradient(rgba(11, 12, 15, 0.68), rgba(11, 12, 15, 0.68)), var(--c);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cal-bar.from {
+  padding-left: 0;
+}
+.cal-bar.from div {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.cal-bar.to {
+  padding-right: 0;
+}
+.cal-bar.to div {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.wx-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  column-gap: 32px;
+  align-items: center;
 }
 
 /* ───── Attention ───── */
@@ -670,10 +824,14 @@ h2 {
 
 /* ═════ Portrait 1080×1920 ═════ */
 .portrait {
-  padding: 92px 80px 72px;
+  padding: 70px 64px 46px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 20px;
+}
+.portrait .sec {
+  padding-top: 20px;
 }
 .hero {
   display: flex;
@@ -683,15 +841,15 @@ h2 {
 .foot {
   display: flex;
   flex-direction: column;
-  gap: 34px;
+  gap: 20px;
 }
 
 /* ═════ Landscape 1920×1080 ═════ */
 .landscape {
-  padding: 72px 88px;
+  padding: 56px 72px 52px;
   display: grid;
-  grid-template-columns: 720px minmax(0, 1fr);
-  column-gap: 96px;
+  grid-template-columns: 560px minmax(0, 1fr);
+  column-gap: 64px;
 }
 .l-left,
 .l-right {
@@ -699,12 +857,23 @@ h2 {
   flex-direction: column;
   justify-content: space-between;
   min-height: 0;
+  gap: 20px;
+}
+.landscape .sec {
+  padding-top: 22px;
+}
+.landscape .week-temps {
+  font-size: 25px;
+}
+.landscape .week-temps span {
+  font-size: 21px;
+  margin-left: 6px;
+}
+.landscape .label {
+  margin-bottom: 10px;
 }
 .l-left .weather-now {
   align-items: flex-start;
-}
-.l-right .split {
-  grid-template-columns: minmax(0, 1fr) 420px;
 }
 
 /* ═════ Nest 1024×600 ═════ */
@@ -733,4 +902,198 @@ h2 {
 }
 .nest .label {
   font-size: 16px;
+}
+
+/* ═════ Corner menu — sized from the screen, not the canvas, so it stays tappable ═════ */
+body.pointer {
+  cursor: auto;
+}
+.menu {
+  position: fixed;
+  z-index: 60;
+  top: 1.1vmin;
+  right: 1.1vmin;
+  font-size: clamp(16px, 2.5vmin, 54px);
+}
+.menu-btn {
+  display: block;
+  width: max(40px, 5vmin);
+  height: max(40px, 5vmin);
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text);
+  opacity: 0; /* nothing on the wall until a pointer moves */
+  cursor: pointer;
+  transition: opacity 0.4s, background 0.2s;
+}
+.menu-btn svg {
+  display: block;
+  width: 60%;
+  margin: auto;
+}
+@media (pointer: coarse) {
+  .menu-btn {
+    opacity: 0.45;
+  }
+}
+.menu-btn:focus-visible,
+.menu.awake .menu-btn {
+  opacity: 0.9;
+}
+.menu-btn:hover,
+.menu-btn[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.1);
+}
+.menu-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.3em);
+  width: 14.5em;
+  padding: 0.4em;
+  border-radius: 0.8em;
+  background: #1b1d23;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 0.6em 2em rgba(0, 0, 0, 0.5);
+  animation: fade-in 0.15s ease;
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  min-height: 2.75em;
+  padding: 0 0.7em;
+  border-radius: 0.5em;
+  color: var(--text);
+  text-decoration: none;
+  cursor: pointer;
+}
+.menu-item svg {
+  width: 1.4em;
+  height: 1.4em;
+  flex: none;
+  color: var(--muted);
+}
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: rgba(255, 255, 255, 0.09);
+}
+.menu-item:focus-visible,
+.menu-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.menu-item.on,
+.menu-item.on svg {
+  color: var(--accent);
+}
+.menu-line {
+  height: 1px;
+  margin: 0.4em 0.7em;
+  background: var(--hair);
+}
+.switch {
+  margin-left: auto;
+  width: 2.3em;
+  height: 1.35em;
+  border-radius: 1em;
+  background: radial-gradient(circle at 0.68em 50%, #fff 0.46em, transparent 0.5em) rgba(255, 255, 255, 0.2);
+}
+.switch.on {
+  background: radial-gradient(circle at 1.62em 50%, #fff 0.46em, transparent 0.5em) #4a7fe0;
+}
+
+/* ═════ Photo background ═════ */
+.backdrop,
+.backdrop img,
+.backdrop-warm,
+.backdrop-dark {
+  position: fixed;
+  inset: 0;
+}
+.backdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: photo-in 3s ease;
+}
+@keyframes photo-in {
+  from {
+    opacity: 0;
+  }
+}
+.backdrop-warm {
+  background: #ff9a4d;
+}
+.backdrop-dark {
+  background: #07080b;
+}
+.backdrop-warm,
+.backdrop-dark {
+  transition: opacity 60s linear;
+}
+.backdrop-credit {
+  position: fixed;
+  z-index: 3;
+  left: 1.8vmin;
+  bottom: 1vmin;
+  font-size: clamp(10px, 1.2vmin, 26px);
+  color: rgba(255, 255, 255, 0.6);
+}
+.backdrop-credit a {
+  color: inherit;
+  text-decoration: none;
+}
+/* Quiet greys need more strength over a picture */
+.on-photo {
+  --muted: rgba(255, 255, 255, 0.82);
+  --faint: rgba(255, 255, 255, 0.64);
+  --hair: rgba(255, 255, 255, 0.2);
+}
+.on-photo .stage {
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+.on-photo .cal-num span,
+.on-photo .cal-cell.today .cal-num span {
+  text-shadow: none;
+}
+.on-photo .attention-item.warn {
+  background: rgba(48, 34, 12, 0.72);
+}
+.on-photo .attention-item.danger {
+  background: rgba(60, 18, 18, 0.75);
+}
+.on-photo .cal-cell.today {
+  background: rgba(255, 255, 255, 0.1);
+}
+.on-photo .cal-bar div {
+  background: linear-gradient(rgba(11, 12, 15, 0.52), rgba(11, 12, 15, 0.52)), var(--c);
+}
+.on-photo .cal-cell.past,
+.on-photo .cal-bar.past {
+  opacity: 0.55;
+}
+.welcome {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: 84px;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.name-tag {
+  position: fixed;
+  z-index: 70;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 5vmin;
+  text-align: center;
+  background: rgba(7, 8, 11, 0.8);
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: 13vmin;
+  line-height: 1.1;
 }

@@ -28,14 +28,14 @@ export function Clock({ now, h24, size = 220 }: { now: DateTime; h24: boolean; s
 
 /* ─────────────────────────── Weather ──────────────────────────── */
 
-export function WeatherNow({ weather, size = 120 }: { weather: WeatherSlice | null; size?: number }) {
+export function WeatherNow({ weather, size = 120, animate = true }: { weather: WeatherSlice | null; size?: number; animate?: boolean }) {
   if (!weather) return <div className="weather-now" />;
   const c = weather.current;
   const today = weather.daily[0];
   return (
     <div className="weather-now">
       <div className="wn-main">
-        <WeatherIcon kind={c.kind} isDay={c.isDay} size={size * 0.85} />
+        <WeatherIcon kind={c.kind} isDay={c.isDay} size={size * 0.85} animate={animate} />
         <div className="wn-temp" style={{ fontSize: size }}>
           {c.temp}
           {deg}
@@ -51,14 +51,14 @@ export function WeatherNow({ weather, size = 120 }: { weather: WeatherSlice | nu
 }
 
 /** A quiet row of days — no bars or boxes. */
-export function WeekForecast({ weather, days = 6 }: { weather: WeatherSlice | null; days?: number }) {
+export function WeekForecast({ weather, days = 6, animate = true }: { weather: WeatherSlice | null; days?: number; animate?: boolean }) {
   if (!weather) return null;
   return (
-    <div className="week">
+    <div className="week" style={{ gridTemplateColumns: `repeat(${days}, 1fr)` }}>
       {weather.daily.slice(1, 1 + days).map((d) => (
         <div key={d.date} className="week-day">
           <div className="week-name">{DateTime.fromISO(d.date).toFormat("ccc")}</div>
-          <WeatherIcon kind={d.kind} size={56} animate={false} />
+          <WeatherIcon kind={d.kind} size={56} animate={animate} />
           <div className="week-temps">
             {d.hi}
             {deg}
@@ -136,7 +136,7 @@ export function Radar({ radar, lat, lon, width, height, scale = 1.6 }: { radar: 
 /* ──────────────────────────── Today ───────────────────────────── */
 
 /** Today previews tomorrow in the evening, or once the day has little left. */
-export function todayShowsTomorrow(events: CalEvent[], now: DateTime, tz: string, maxRows: number) {
+function todayShowsTomorrow(events: CalEvent[], now: DateTime, tz: string, maxRows: number) {
   const today = now.startOf("day");
   const todays = events.filter((e) => onDay(e, today, tz));
   const upcoming = todays.filter((e) => !e.allDay && eventEnd(e, tz) > now);
@@ -157,6 +157,7 @@ export function TodayList({
   maxRows = 5,
   guest,
   guestWelcome,
+  previewTomorrow = true,
   scale = 1
 }: {
   events: CalEvent[];
@@ -166,6 +167,8 @@ export function TodayList({
   maxRows?: number;
   guest?: boolean;
   guestWelcome?: string;
+  /** Off where the calendar beside it already shows tomorrow */
+  previewTomorrow?: boolean;
   scale?: number;
 }) {
   const { rows, hidden, empty, doneCount } = useMemo(() => {
@@ -190,7 +193,7 @@ export function TodayList({
     const todayCount = out.length;
     // Evening, or the day is wrapping up: show what's first tomorrow
     const room = maxRows - out.length;
-    if (todayShowsTomorrow(events, now, tz, maxRows)) {
+    if (previewTomorrow && todayShowsTomorrow(events, now, tz, maxRows)) {
       const tomorrow = today.plus({ days: 1 });
       const tm = events.filter((e) => onDay(e, tomorrow, tz)).slice(0, room - 1);
       if (tm.length) {
@@ -204,7 +207,7 @@ export function TodayList({
       empty: todays.length === 0,
       doneCount: timed.length - upcoming.length
     };
-  }, [events, now, tz, maxRows]);
+  }, [events, now, tz, maxRows, previewTomorrow]);
 
   if (guest && !events.length) {
     return (
@@ -242,94 +245,6 @@ export function TodayList({
         );
       })}
       {hidden > 0 && <div className="today-more">+{hidden} more today</div>}
-    </div>
-  );
-}
-
-/* ───────────────────────── Coming up ──────────────────────────── */
-
-/** The next few days that have something on them — full titles, no grid. */
-export function Agenda({ events, now, tz, h24, days = 5, maxRows = 9, startOffset = 1 }: { events: CalEvent[]; now: DateTime; tz: string; h24: boolean; days?: number; maxRows?: number; startOffset?: number }) {
-  const groups = useMemo(() => {
-    const out: { day: DateTime; items: CalEvent[] }[] = [];
-    let rows = 0;
-    for (let i = startOffset; i <= 14 && out.length < days && rows < maxRows - 1; i++) {
-      const day = now.startOf("day").plus({ days: i });
-      // multi-day events are listed once, on the day they start
-      const items = events.filter((e) => onDay(e, day, tz) && !(e.allDay && eventStart(e, tz) < day));
-      if (!items.length) continue;
-      const take = items.slice(0, Math.min(3, maxRows - rows - 1));
-      if (!take.length) break;
-      out.push({ day, items: take });
-      rows += take.length + 1;
-    }
-    return out;
-  }, [events, now, tz, days, maxRows, startOffset]);
-
-  if (!groups.length) return <div className="agenda-empty">Nothing coming up</div>;
-  return (
-    <div className="agenda">
-      {groups.map(({ day, items }) => (
-        <div key={day.toISODate()} className="agenda-day">
-          <div className="agenda-date">
-            {day.hasSame(now.plus({ days: 1 }), "day") ? "Tomorrow" : day.toFormat("cccc")}
-            <span>{day.toFormat("LLL d")}</span>
-          </div>
-          {items.map((e) => {
-            const multi = e.allDay && eventEnd(e, tz).diff(eventStart(e, tz), "days").days > 1.5;
-            return (
-              <div key={e.id} className="agenda-item" style={{ ["--c" as string]: e.color }}>
-                <span className="dot" />
-                <span className="agenda-title">{e.title}</span>
-                <span className="agenda-time">
-                  {e.allDay ? (multi ? `to ${eventEnd(e, tz).minus({ days: 1 }).toFormat("LLL d")}` : "") : fmtTime(eventStart(e, tz), h24, true)}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** Month at a glance: numbers and colored dots, nothing else. */
-export function MiniMonth({ events, now, tz, weekStartsOn, showDots = true }: { events: CalEvent[]; now: DateTime; tz: string; weekStartsOn: 0 | 1; showDots?: boolean }) {
-  const today = now.startOf("day");
-  const key = today.toISODate();
-  const cells = useMemo(() => {
-    const first = today.startOf("month");
-    const offset = weekStartsOn === 0 ? first.weekday % 7 : first.weekday - 1;
-    const start = first.minus({ days: offset });
-    const weeks = Math.ceil((offset + first.daysInMonth!) / 7);
-    return Array.from({ length: weeks * 7 }, (_, i) => {
-      const day = start.plus({ days: i });
-      const colors = [...new Set(events.filter((e) => onDay(e, day, tz)).map((e) => e.color))].slice(0, 3);
-      return { day, colors };
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, events, tz, weekStartsOn]);
-
-  return (
-    <div className="mini">
-      <div className="label mini-title">{today.toFormat("LLLL")}</div>
-      <div className="mini-grid">
-        {cells.slice(0, 7).map(({ day }) => (
-          <div key={`h${day.weekday}`} className="mini-dow">
-            {day.toFormat("ccccc")}
-          </div>
-        ))}
-        {cells.map(({ day, colors }) => {
-          const inMonth = day.month === today.month;
-          const isToday = +day === +today;
-          return (
-            <div key={day.toISODate()} className={`mini-cell ${inMonth ? "" : "out"} ${day < today ? "past" : ""} ${isToday ? "today" : ""}`}>
-              <span className="mini-num">{day.day}</span>
-              <span className="mini-dots">{showDots && inMonth && colors.map((c) => <i key={c} style={{ background: c }} />)}</span>
-            </div>
-          );
-        })}
-      </div>
     </div>
   );
 }

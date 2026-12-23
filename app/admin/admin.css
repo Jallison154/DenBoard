@@ -1,0 +1,257 @@
+/* Settings page: made for a phone or laptop, so normal scrolling and sizes */
+.admin {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  cursor: auto;
+  color-scheme: dark;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.admin a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.admin h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 34px;
+}
+.a-load {
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--muted);
+}
+.a-form {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 40px 20px 0;
+}
+.a-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px 20px;
+  margin-bottom: 28px;
+}
+.a-group {
+  border-top: 1px solid var(--hair);
+  padding: 28px 0 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.a-group h2 {
+  font-size: 20px;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+.a-group h2 span {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.a-group h3 {
+  margin: 14px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.a-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--hair);
+}
+.a-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+}
+.a-row.a-item {
+  flex-direction: row;
+}
+.a-item .a-row,
+.a-row.a-item {
+  column-gap: 10px;
+}
+.a-item .a-check {
+  margin-right: 12px;
+}
+.a-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+.a-field span {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.admin input,
+.admin select {
+  font: inherit;
+  color: var(--text);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+}
+.admin ::placeholder {
+  color: rgba(243, 243, 240, 0.5);
+}
+.admin option {
+  background: #1a1c21;
+}
+.a-row > input,
+.a-row > select {
+  width: auto;
+}
+.a-row > .grow {
+  flex: 1 1 170px;
+  min-width: 0;
+}
+.admin input[type="color"] {
+  width: 44px;
+  padding: 5px;
+  flex: none;
+}
+.admin input[type="range"] {
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--accent);
+}
+.a-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.admin .a-check input {
+  appearance: none;
+  flex: none;
+  width: 44px;
+  min-height: 26px;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 13px;
+  cursor: pointer;
+  background: radial-gradient(circle at 13px 50%, #fff 9.5px, transparent 10px) rgba(255, 255, 255, 0.2);
+}
+.admin .a-check input:checked {
+  background: radial-gradient(circle at 31px 50%, #fff 9.5px, transparent 10px) #4a7fe0;
+}
+.a-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.admin .a-inline input {
+  width: 78px;
+}
+.admin button {
+  font: inherit;
+  cursor: pointer;
+  color: inherit;
+  border: 0;
+  background: none;
+  min-height: 44px;
+}
+.a-add {
+  align-self: flex-start;
+  padding: 0;
+  color: var(--accent) !important;
+}
+.a-remove {
+  width: 44px;
+  font-size: 24px !important;
+  line-height: 1;
+  color: var(--muted) !important;
+  border-radius: 8px;
+}
+.a-remove:hover {
+  color: var(--danger) !important;
+}
+.admin .a-primary {
+  padding: 0 26px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #0b0c0f;
+  font-weight: 600;
+}
+.admin .a-primary:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.admin :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.a-hint {
+  margin: 0;
+  color: var(--muted);
+}
+.a-error {
+  margin: 0;
+  color: #ffb3b3;
+  overflow-wrap: anywhere;
+}
+.a-save {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 -20px;
+  padding: 14px 20px;
+  background: var(--bg);
+  border-top: 1px solid var(--hair);
+  color: var(--muted);
+}
+.a-save .ok {
+  color: var(--good);
+}
+.a-save .bad {
+  color: #ffb3b3;
+}
+.a-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  background: rgba(255, 255, 255, 0.25);
+}
+.a-dot.on {
+  background: var(--good);
+}
+.a-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.admin .a-chips button {
+  padding: 0 16px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--muted);
+}
+.admin .a-chips button[aria-pressed="true"] {
+  background: rgba(138, 180, 255, 0.16);
+  border-color: var(--accent);
+  color: var(--text);
+}

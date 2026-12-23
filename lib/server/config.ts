@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import type { DisplayConfigPublic, HouseConfigPublic, HouseTileKind } from "../types";
+import type { BackgroundConfig, DisplayConfigPublic, HouseConfigPublic, HouseTileKind } from "../types";
 
 /**
  * DenBoard V2 configuration.
@@ -51,12 +51,15 @@ export type DenBoardConfig = {
   };
   display: {
     clock24h: boolean;
+    /** Soft snow, rain, cloud and stars behind the text */
+    weatherMotion: boolean;
     /** Shown in the Today panel on guest screens */
     guestWelcome: string;
     nightDim: { start: string; end: string; level: number } | null;
     funRotateSeconds: number;
     fun: { jokes: boolean; facts: boolean; history: boolean };
   };
+  background: BackgroundConfig;
 };
 
 export const CONFIG_PATH =
@@ -107,11 +110,13 @@ export function defaultConfig(): DenBoardConfig {
     },
     display: {
       clock24h: false,
+      weatherMotion: true,
       guestWelcome: "Welcome! Make yourself at home.",
       nightDim: { start: "22:30", end: "06:00", level: 0.45 },
       funRotateSeconds: 75,
       fun: { jokes: true, facts: true, history: true }
-    }
+    },
+    background: { enabled: true, keywords: ["mountains"], holidays: true, skipHolidays: [], followSun: true, minutes: 30, brightness: 0.55 }
   };
 }
 
@@ -186,12 +191,13 @@ function merge(raw: Partial<DenBoardConfig>): DenBoardConfig {
     location: { ...d.location, ...raw.location },
     calendars: raw.calendars ?? d.calendars,
     calendar: { ...d.calendar, ...raw.calendar },
-    homeAssistant: { ...d.homeAssistant, ...raw.homeAssistant },
+    homeAssistant: { ...d.homeAssistant, ...raw.homeAssistant, url: raw.homeAssistant?.url || d.homeAssistant.url },
     display: {
       ...d.display,
       ...raw.display,
       fun: { ...d.display.fun, ...raw.display?.fun }
-    }
+    },
+    background: { ...d.background, ...raw.background }
   };
 }
 
@@ -260,6 +266,7 @@ export function toPublicConfig(c: DenBoardConfig): DisplayConfigPublic {
     nightDim: c.display.nightDim,
     funRotateSeconds: c.display.funRotateSeconds,
     clock24h: c.display.clock24h,
+    weatherMotion: c.display.weatherMotion,
     house,
     demo: isDemo()
   };

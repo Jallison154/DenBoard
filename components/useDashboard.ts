@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useReducer, useState } from "react";
-import type { Snapshot, StreamMessage } from "@/lib/types";
+import type { ScreenSetup, Snapshot, StreamMessage } from "@/lib/types";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
@@ -17,6 +17,8 @@ function reducer(state: Snapshot | null, msg: StreamMessage): Snapshot | null {
       return { ...state, radar: msg.data };
     case "fun":
       return { ...state, fun: msg.data };
+    case "background":
+      return { ...state, background: msg.data };
     case "ha": {
       const entities = { ...state.ha.entities };
       for (const e of msg.data.changed) entities[e.id] = e;
@@ -27,21 +29,44 @@ function reducer(state: Snapshot | null, msg: StreamMessage): Snapshot | null {
   }
 }
 
+/** A lasting id for this TV or browser, so settings can address it. */
+function screenId(): string {
+  try {
+    const old = localStorage.getItem("denboard-screen");
+    if (old && /^[a-z0-9]{8,32}$/.test(old)) return old;
+  } catch {
+    /* storage blocked: a new id each load still works, it just isn't remembered */
+  }
+  // randomUUID() needs https, which a TV on the home network won't have
+  const id = Array.from({ length: 16 }, () => Math.floor(Math.random() * 36).toString(36)).join("");
+  try {
+    localStorage.setItem("denboard-screen", id);
+  } catch {
+    /* see above */
+  }
+  return id;
+}
+
 /**
  * Live dashboard state over Server-Sent Events. EventSource reconnects on its own and the
  * server re-sends a full snapshot on every (re)connect, so screens self-heal after restarts.
  */
-export function useDashboard() {
+export function useDashboard(address: string) {
   const [state, dispatch] = useReducer(reducer, null);
   const [online, setOnline] = useState(true);
+  const [id] = useState(screenId);
+  const [setup, setSetup] = useState<ScreenSetup | null>(null);
+  const [nameTag, setNameTag] = useState("");
 
   useEffect(() => {
     let es: EventSource | null = null;
     let lostAt: number | null = null;
     let epoch: number | null = null;
 
+    const size = `${window.innerWidth}x${window.innerHeight}`;
+    let tagTimer: ReturnType<typeof setTimeout>;
     const open = () => {
-      es = new EventSource(`${basePath}/api/stream`);
+      es = new EventSource(`${basePath}/api/stream?screen=${id}&view=${address}&size=${size}`);
       es.onopen = () => {
         lostAt = null;
         setOnline(true);
@@ -58,6 +83,13 @@ export function useDashboard() {
       es.onmessage = (ev) => {
         const msg = JSON.parse(ev.data) as StreamMessage;
         if (msg.type === "reload") return window.location.reload();
+        if (msg.type === "screen") return setSetup(msg.data);
+        if (msg.type === "identify") {
+          setNameTag(msg.name);
+          clearTimeout(tagTimer);
+          tagTimer = setTimeout(() => setNameTag(""), 8000);
+          return;
+        }
         if (msg.type === "snapshot") {
           // Server restarted with new config/code → reload to pick up new JS too
           if (epoch != null && msg.data.epoch !== epoch) return window.location.reload();
@@ -78,10 +110,11 @@ export function useDashboard() {
     return () => {
       es?.close();
       clearInterval(watchdog);
+      clearTimeout(tagTimer);
     };
-  }, []);
+  }, [id, address]);
 
-  return { state, online };
+  return { state, online, id, setup, nameTag };
 }
 
 /** Re-render on an interval (clock = 1s, everything else = 30s). */
@@ -100,14 +133,21 @@ export function useNow(intervalMs = 1000) {
   return now;
 }
 
-export function useGuestMode(state: Snapshot | null): boolean {
-  const [forced, setForced] = useState<boolean | null>(null);
+/**
+ * Guest mode follows the Home Assistant toggle. ?guest=1 pins a screen to the guest view;
+ * ?guest=0 only opts out until the toggle next goes off, so a screen can't get stuck ignoring it.
+ */
+export function useGuestMode(state: Snapshot | null): { guest: boolean; haGuest: boolean } {
+  const [forced, setForced] = useState<boolean | null>(() => {
+    const g = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("guest");
+    return g === "1" || g === "true" ? true : g === "0" || g === "false" ? false : null;
+  });
+  const haState = state ? state.ha.entities[state.config.house.guestModeEntity]?.state : undefined;
   useEffect(() => {
-    const g = new URLSearchParams(window.location.search).get("guest");
-    if (g === "1" || g === "true") setForced(true);
-    else if (g === "0" || g === "false") setForced(false);
-  }, []);
-  if (forced != null) return forced;
-  if (!state) return false;
-  return state.ha.entities[state.config.house.guestModeEntity]?.state === "on";
+    if (forced !== false || haState !== "off") return;
+    setForced(null);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [forced, haState]);
+  const haGuest = haState === "on";
+  return { guest: forced ?? haGuest, haGuest };
 }

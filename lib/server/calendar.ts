@@ -143,7 +143,8 @@ export async function loadCalendars(config: DenBoardConfig): Promise<CalendarSli
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return parseIcs(await res.text(), src, rangeStart, rangeEnd, tz);
       } catch (err) {
-        errors.push(`${src.name}: ${String(err)}`);
+        // Screens see this text, so never let a private link into it
+        errors.push(`${src.name}: ${String(err).replace(/(https?|webcal):\S+/gi, "(link)")}`);
         console.warn(`[denboard] calendar "${src.name}" failed:`, String(err));
         return [];
       }

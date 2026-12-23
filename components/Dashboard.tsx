@@ -5,13 +5,14 @@ import { DateTime } from "luxon";
 import { useDashboard, useGuestMode, useNow } from "./useDashboard";
 import { Stage } from "./Stage";
 import { Sky } from "./Sky";
+import { Backdrop } from "./Backdrop";
+import { WeatherFx } from "./WeatherFx";
+import { ViewMenu } from "./ViewMenu";
 import {
-  Agenda,
   AttentionBar,
   Clock,
   FunCard,
   HouseSummary,
-  MiniMonth,
   NowPlaying,
   People,
   Radar,
@@ -20,11 +21,11 @@ import {
   WeatherNow,
   WeekForecast,
   attentionItems,
-  nowPlaying,
-  todayShowsTomorrow
+  nowPlaying
 } from "./panels";
+import { WeeksCalendar } from "./WeeksCalendar";
 import { atClock } from "@/lib/time";
-import type { Snapshot } from "@/lib/types";
+import type { CalEvent, Snapshot } from "@/lib/types";
 
 export type Layout = "portrait" | "landscape" | "nest";
 
@@ -50,9 +51,13 @@ export function Dashboard({ layout }: { layout: Layout }) {
   return mounted ? <DashboardInner layout={layout} /> : null;
 }
 
-function DashboardInner({ layout }: { layout: Layout }) {
-  const { state, online } = useDashboard();
-  const guest = useGuestMode(state);
+function DashboardInner({ layout: address }: { layout: Layout }) {
+  const { state, online, id, setup, nameTag } = useDashboard(address);
+  // A view picked for this screen in settings wins over the address it has open
+  const layout = setup?.view ?? address;
+  const { guest: autoGuest, haGuest } = useGuestMode(state);
+  const guest = setup?.guest === "on" ? true : setup?.guest === "off" ? false : autoGuest;
+  const [photo, setPhoto] = useState(false);
   const tick = useNow(1000);
   const tz = state?.config.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const now = DateTime.fromMillis(tick, { zone: tz });
@@ -61,24 +66,31 @@ function DashboardInner({ layout }: { layout: Layout }) {
   const minuteNow = useMemo(() => now.startOf("minute"), [minuteKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { w, h } = SIZES[layout];
+  const dim = nightDimLevel(state, now);
 
   return (
-    <Stage width={w} height={h} dim={nightDimLevel(state, now)}>
-      <Sky now={minuteNow} weather={state?.weather ?? null} />
-      {!state ? (
-        <div className="boot">
-          <Clock now={now} h24={false} size={layout === "nest" ? 128 : 210} />
-        </div>
-      ) : layout === "portrait" ? (
-        <Portrait state={state} now={now} minuteNow={minuteNow} guest={guest} />
-      ) : layout === "landscape" ? (
-        <Landscape state={state} now={now} minuteNow={minuteNow} guest={guest} />
-      ) : (
-        <Nest state={state} now={now} minuteNow={minuteNow} guest={guest} />
-      )}
-      {state && <StatusDot online={online} ha={state.ha} />}
-      {state?.config.demo && <div className="demo-badge">Demo data</div>}
-    </Stage>
+    <div className={photo ? "on-photo" : undefined}>
+      <Backdrop bg={state?.background ?? null} now={minuteNow} weather={state?.weather ?? null} dim={dim} onReady={setPhoto} />
+      {state?.weather && state.config.weatherMotion && <WeatherFx kind={state.weather.current.kind} isDay={state.weather.current.isDay} />}
+      <Stage width={w} height={h} dim={photo ? 0 : dim}>
+        {!photo && <Sky now={minuteNow} weather={state?.weather ?? null} />}
+        {!state ? (
+          <div className="boot">
+            <Clock now={now} h24={false} size={layout === "nest" ? 128 : 210} />
+          </div>
+        ) : layout === "portrait" ? (
+          <Portrait state={state} now={now} minuteNow={minuteNow} guest={guest} />
+        ) : layout === "landscape" ? (
+          <Landscape state={state} now={now} minuteNow={minuteNow} guest={guest} />
+        ) : (
+          <Nest state={state} now={now} minuteNow={minuteNow} guest={guest} />
+        )}
+        {state && <StatusDot online={online} ha={state.ha} />}
+        {state?.config.demo && <div className="demo-badge">Demo data</div>}
+      </Stage>
+      <ViewMenu layout={layout} guest={guest} haGuest={haGuest} screen={id} managed={!!setup && (setup.view !== null || setup.guest !== "auto")} />
+      {nameTag && <div className="name-tag">{nameTag}</div>}
+    </div>
   );
 }
 
@@ -94,6 +106,28 @@ function visibleEvents(state: Snapshot, guest: boolean) {
 
 function radarVisible(state: Snapshot) {
   return !!state.radar && !!state.weather?.precipSoon;
+}
+
+/** Guests without a shared calendar get the space back instead of an empty grid. */
+function CalendarSection({ state, events, now, guest }: { state: Snapshot; events: CalEvent[]; now: DateTime; guest: boolean }) {
+  if (guest && !events.length) return null;
+  const c = state.config;
+  return (
+    <section className="cal-sec">
+      <WeeksCalendar events={events} now={now} tz={c.timezone} h24={c.clock24h} weekStartsOn={c.calendar.weekStartsOn} />
+    </section>
+  );
+}
+
+/** The week ahead; when rain is close, the radar sits beside it. */
+function Forecast({ state, days = 6, radar = true }: { state: Snapshot; days?: number; radar?: boolean }) {
+  if (!radar || !radarVisible(state) || !state.radar) return <WeekForecast weather={state.weather} days={days} animate={state.config.weatherMotion} />;
+  return (
+    <div className="wx-row">
+      <WeekForecast weather={state.weather} days={4} animate={state.config.weatherMotion} />
+      <Radar radar={state.radar} lat={state.config.lat} lon={state.config.lon} width={360} height={150} />
+    </div>
+  );
 }
 
 function HouseFooter({ state, guest, avatar, media = true }: { state: Snapshot; guest: boolean; avatar: number; media?: boolean }) {
@@ -121,35 +155,21 @@ function Portrait({ state, now, minuteNow, guest }: ViewProps) {
     <div className="layout portrait">
       <header className="hero">
         <Clock now={now} h24={c.clock24h} size={210} />
-        <WeatherNow weather={state.weather} size={112} />
+        <WeatherNow weather={state.weather} animate={c.weatherMotion} size={112} />
       </header>
 
       <AttentionBar items={attention} />
 
-      <section className="sec">
+      {guest && !events.length && <div className="welcome">{c.guestWelcome}</div>}
+      <section className="sec" hidden={guest && !events.length}>
         <h2 className="label">Today</h2>
-        <TodayList events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} maxRows={5} guest={guest} guestWelcome={c.guestWelcome} />
+        <TodayList events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} maxRows={4} guest={guest} guestWelcome={c.guestWelcome} previewTomorrow={guest} />
       </section>
 
-      <section className="sec split">
-        <div>
-          <h2 className="label">Coming up</h2>
-          {guest && !events.length ? <div className="agenda-empty">—</div> : <Agenda events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} days={4} maxRows={8} startOffset={todayShowsTomorrow(events, minuteNow, c.timezone, 5) ? 2 : 1} />}
-        </div>
-        <div>
-          {radarVisible(state) && state.radar ? (
-            <>
-              <h2 className="label">Rain nearby</h2>
-              <Radar radar={state.radar} lat={c.lat} lon={c.lon} width={380} height={330} />
-            </>
-          ) : (
-            <MiniMonth events={events} now={minuteNow} tz={c.timezone} weekStartsOn={c.calendar.weekStartsOn} />
-          )}
-        </div>
-      </section>
+      <CalendarSection state={state} events={events} now={minuteNow} guest={guest} />
 
       <section className="sec">
-        <WeekForecast weather={state.weather} days={6} />
+        <Forecast state={state} />
       </section>
 
       <footer className="sec foot">
@@ -171,36 +191,30 @@ function Landscape({ state, now, minuteNow, guest }: ViewProps) {
     <div className="layout landscape">
       <div className="l-left">
         <Clock now={now} h24={c.clock24h} size={176} />
-        <WeatherNow weather={state.weather} size={88} />
+        <WeatherNow weather={state.weather} animate={c.weatherMotion} size={88} />
         <section className="sec">
-          <h2 className="label">Today</h2>
-          <TodayList events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} maxRows={5} guest={guest} guestWelcome={c.guestWelcome} scale={0.9} />
+          <Forecast state={state} days={5} radar={false} />
         </section>
+        {guest && !events.length && <div className="welcome">{c.guestWelcome}</div>}
+        <section className="sec" hidden={guest && !events.length}>
+          <h2 className="label">Today</h2>
+          <TodayList events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} maxRows={3} guest={guest} guestWelcome={c.guestWelcome} previewTomorrow={guest} scale={0.85} />
+        </section>
+        {radarVisible(state) && state.radar ? (
+          <Radar radar={state.radar} lat={c.lat} lon={c.lon} width={560} height={130} />
+        ) : (
+          state.fun && (
+            <section className="sec">
+              <FunCard items={state.fun.items} rotateSeconds={c.funRotateSeconds} scale={0.8} />
+            </section>
+          )
+        )}
       </div>
       <div className="l-right">
         <AttentionBar items={attention} />
-        <section className="split">
-          <div>
-            <h2 className="label">Coming up</h2>
-            {guest && !events.length ? <div className="agenda-empty">—</div> : <Agenda events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} days={3} maxRows={7} startOffset={todayShowsTomorrow(events, minuteNow, c.timezone, 5) ? 2 : 1} />}
-          </div>
-          <div>
-            {radarVisible(state) && state.radar ? (
-              <>
-                <h2 className="label">Rain nearby</h2>
-                <Radar radar={state.radar} lat={c.lat} lon={c.lon} width={420} height={330} />
-              </>
-            ) : (
-              <MiniMonth events={events} now={minuteNow} tz={c.timezone} weekStartsOn={c.calendar.weekStartsOn} />
-            )}
-          </div>
-        </section>
-        <section className="sec">
-          <WeekForecast weather={state.weather} days={6} />
-        </section>
+        <CalendarSection state={state} events={events} now={minuteNow} guest={guest} />
         <footer className="sec foot">
           <HouseFooter state={state} guest={guest} avatar={48} media={false} />
-          {state.fun && <FunCard items={state.fun.items} rotateSeconds={c.funRotateSeconds} scale={0.85} />}
         </footer>
       </div>
     </div>
@@ -217,7 +231,7 @@ function Nest({ state, now, minuteNow, guest }: ViewProps) {
     <div className="layout nest">
       <div className="n-left">
         <Clock now={now} h24={c.clock24h} size={128} />
-        <WeatherNow weather={state.weather} size={64} />
+        <WeatherNow weather={state.weather} animate={c.weatherMotion} size={64} />
       </div>
       <div className="n-right">
         <h2 className="label">Today</h2>
