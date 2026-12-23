@@ -7,31 +7,40 @@ import type { CameraShow } from "@/lib/types";
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
 /** One snapshot after another: fills in while the video starts, or when a TV can't play it. */
-function useStills(entity: string, every: number, on: boolean, small = false) {
+function useStills(entity: string, every: number, on: boolean, { small = false, shared = false } = {}) {
   const [src, setSrc] = useState("");
   const [failed, setFailed] = useState(false);
+  const [current, setCurrent] = useState(false); // shared pictures are arriving from the screen that has the call
 
   useEffect(() => {
     if (!on) return;
+    const opened = Date.now();
     let live = true;
     let url = "";
     let timer: ReturnType<typeof setTimeout>;
     const abort = new AbortController();
+    let have = "";
+    // Cameras that only do live calls: the last picture any screen took
+    const from = () => (shared ? `${basePath}/api/ha/still?entity=${entity}&have=${have}` : `${basePath}/api/ha/camera?entity=${entity}${small ? "&small=1" : ""}`);
     const next = async () => {
       const began = Date.now();
       let ok = false;
       try {
-        const res = await fetch(`${basePath}/api/ha/camera?entity=${entity}${small ? "&small=1" : ""}`, { signal: abort.signal, cache: "no-store" });
+        const res = await fetch(from(), { signal: abort.signal, cache: "no-store" });
         if (!res.ok) throw new Error();
-        const fresh = URL.createObjectURL(await res.blob());
-        const img = new Image();
-        img.src = fresh;
-        await img.decode().catch(() => {}); // draw only finished pictures, so it never flickers
-        if (!live) return URL.revokeObjectURL(fresh);
-        const old = url;
-        url = fresh;
-        setSrc(fresh);
-        if (old) setTimeout(() => URL.revokeObjectURL(old), 1000);
+        if (res.status !== 204) {
+          const fresh = URL.createObjectURL(await res.blob());
+          const img = new Image();
+          img.src = fresh;
+          await img.decode().catch(() => {}); // draw only finished pictures, so it never flickers
+          if (!live) return URL.revokeObjectURL(fresh);
+          have = res.headers.get("x-at") ?? "";
+          if (shared && Number(res.headers.get("x-age")) < Date.now() - opened) setCurrent(true);
+          const old = url;
+          url = fresh;
+          setSrc(fresh);
+          if (old) setTimeout(() => URL.revokeObjectURL(old), 1000);
+        }
         ok = true;
       } catch {
         /* callers show it; keeps trying */
@@ -47,9 +56,9 @@ function useStills(entity: string, every: number, on: boolean, small = false) {
       clearTimeout(timer);
       if (url) URL.revokeObjectURL(url);
     };
-  }, [entity, every, on, small]);
+  }, [entity, every, on, small, shared]);
 
-  return { src, failed };
+  return { src, failed, current };
 }
 
 /** A camera large over the dashboard. */
@@ -57,16 +66,18 @@ export function CameraView({ show, on, close, onLive }: { show: CameraShow; /** 
   const video = useRef<HTMLVideoElement>(null);
   const status = useLive(video, show.entity, true);
   const live = status === "live";
-  const { src, failed } = useStills(show.entity, 700, !live && !show.still);
+  const { src, failed, current } = useStills(show.entity, 700, !live, { shared: show.still });
 
   useEffect(() => {
-    if (!live) return;
-    onLive();
-    if (!show.still) return;
+    if (live || current) onLive();
+  }, [live, current, onLive]);
+
+  useEffect(() => {
+    if (!live || !show.still) return;
     // It's awake anyway: refresh the picture in the row
     const t = setTimeout(() => video.current && void takeStill(video.current, show.entity), 3000);
     return () => clearTimeout(t);
-  }, [live, onLive, show.entity, show.still]);
+  }, [live, show.entity, show.still]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && close();
@@ -74,7 +85,7 @@ export function CameraView({ show, on, close, onLive }: { show: CameraShow; /** 
     return () => window.removeEventListener("keydown", key);
   }, [close]);
 
-  const note = live ? "" : failed && status === "failed" ? (src ? "Picture paused, reconnecting" : "Camera isn\u2019t answering") : status === "failed" ? "Snapshots" : "Starting live video";
+  const note = live || current ? "" : failed && status === "failed" ? (src ? "Picture paused, reconnecting" : "Camera isn\u2019t answering") : status === "failed" ? "Snapshots" : "Starting live video";
   return (
     <div className={`cam swap ${on ? "" : "off"}`} role="dialog" aria-label={`${show.name} camera`} onClick={close}>
       <figure>
@@ -95,7 +106,7 @@ function CameraTile({ entity, name, on }: { entity: string; name: string; on: bo
   const video = useRef<HTMLVideoElement>(null);
   const status = useLive(video, entity, on);
   const live = status === "live";
-  const { src, failed } = useStills(entity, 2000, on && !live, true);
+  const { src, failed } = useStills(entity, 2000, on && !live, { small: true });
   return (
     <figure className={failed && !live ? "stale" : ""}>
       {src && <img src={src} alt="" />}

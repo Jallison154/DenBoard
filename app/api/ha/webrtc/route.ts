@@ -8,17 +8,34 @@ export const runtime = "nodejs";
  * calls. This carries the setup messages between a screen and Home Assistant. The video itself
  * goes straight from the camera's service to the screen.
  */
+
+/**
+ * These cameras answer one caller at a time; two at once and neither gets a picture. So one screen
+ * holds the call, and is asked to share pictures while others want to see it too.
+ */
+const g = globalThis as unknown as { __denboardCalls?: Map<string, { share: () => void }> };
+const calls = (g.__denboardCalls ??= new Map());
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 type Event = { type: "session"; session_id: string } | { type: "answer"; answer: string } | { type: "candidate"; candidate: unknown } | { type: "error"; code?: string; message?: string };
 
 /** What the screen needs to know before it calls. */
 export async function GET(req: Request) {
   const entity = new URL(req.url).searchParams.get("entity") || "";
   if (!getHub().camera(entity)) return new Response("unknown camera", { status: 404 });
-  try {
-    return Response.json(await getHub().haRequest({ type: "camera/webrtc/get_client_config", entity_id: entity }), { headers: { "Cache-Control": "no-store" } });
-  } catch (err) {
-    console.warn(`[denboard] webrtc ${entity}:`, String(err));
-    return new Response("no live video", { status: 502 });
+  for (let tries = 1; ; tries++) {
+    try {
+      return Response.json(await getHub().haRequest({ type: "camera/webrtc/get_client_config", entity_id: entity }), { headers: { "Cache-Control": "no-store" } });
+    } catch (err) {
+      // Wyze needs a moment to renew its sign-in when nobody has watched for a while
+      if (tries < 6 && !req.signal.aborted) {
+        await sleep(600);
+        continue;
+      }
+      console.warn(`[denboard] webrtc ${entity}:`, String(err));
+      return new Response("no live video", { status: 502 });
+    }
   }
 }
 
@@ -32,6 +49,16 @@ export async function POST(req: Request) {
   const { offer } = body;
   const candidates = body.candidates.slice(0, 60);
 
+  // The same screen may be hanging up its last call right now
+  for (let i = 0; i < 8 && calls.has(entity); i++) await sleep(100);
+  const busy = calls.get(entity);
+  if (busy) {
+    busy.share();
+    return new Response("another screen has the call", { status: 409 });
+  }
+  const mine = { share: () => say('{"type":"share"}') };
+  calls.set(entity, mine);
+
   const text = new TextEncoder();
   let out!: ReadableStreamDefaultController<Uint8Array>;
   let hangUp = () => {};
@@ -41,6 +68,7 @@ export async function POST(req: Request) {
     if (closed) return;
     closed = true;
     clearInterval(beat);
+    if (calls.get(entity) === mine) calls.delete(entity);
     hangUp();
     try {
       out.close();

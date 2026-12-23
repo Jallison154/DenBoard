@@ -64,7 +64,7 @@ function screenId(): string {
 }
 
 /** Extra time for a camera to start before its time on screen runs out */
-const START_MS = 15_000;
+const START_MS = 25_000;
 type Showing = CameraShow & { until: number; live: boolean };
 
 /**

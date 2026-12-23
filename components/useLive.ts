@@ -156,7 +156,7 @@ export function useOccasional(video: RefObject<HTMLVideoElement | null>, entity:
     const look = async () => {
       let again = 60_000;
       try {
-        const res = await fetch(`${basePath}/api/ha/still?entity=${entity}&have=${have}`, { cache: "no-store" });
+        const res = await fetch(`${basePath}/api/ha/still?entity=${entity}&take=1&have=${have}`, { cache: "no-store" });
         if (!res.ok) throw new Error();
         const picture = res.status === 200 ? await res.blob() : null;
         if (gone) return;
@@ -227,8 +227,23 @@ async function call(video: HTMLVideoElement, entity: string, stop: AbortControll
 
   const pc = new RTCPeerConnection(setup.configuration);
   const stream = new MediaStream();
-  // Waking a battery camera takes a while
-  const unwatch = watchFrames(video, stop, live, 30_000);
+  let playing = false;
+  let shareUntil = 0;
+  const unwatch = watchFrames(
+    video,
+    stop,
+    () => {
+      playing = true;
+      live();
+    },
+    15_000 // waking a battery camera takes up to about 7 s; past this, calling again works better
+  );
+  let sending = false;
+  const share = setInterval(() => {
+    if (!playing || sending || Date.now() > shareUntil) return;
+    sending = true;
+    void takeStill(video, entity).finally(() => (sending = false));
+  }, 1000);
   try {
     pc.ontrack = (e) => {
       stream.addTrack(e.track);
@@ -269,8 +284,9 @@ async function call(video: HTMLVideoElement, entity: string, stop: AbortControll
       rest = lines.pop()!;
       for (const line of lines) {
         if (!line) continue;
-        const m = JSON.parse(line) as { type: "answer"; answer: string } | { type: "candidate"; candidate: RTCIceCandidateInit | string };
-        if (m.type === "answer") {
+        const m = JSON.parse(line) as { type: "answer"; answer: string } | { type: "candidate"; candidate: RTCIceCandidateInit | string } | { type: "share" };
+        if (m.type === "share") shareUntil = Date.now() + 30_000;
+        else if (m.type === "answer") {
           await pc.setRemoteDescription({ type: "answer", sdp: m.answer });
           early.splice(0).forEach(add);
         } else {
@@ -282,6 +298,7 @@ async function call(video: HTMLVideoElement, entity: string, stop: AbortControll
     }
   } finally {
     unwatch();
+    clearInterval(share);
     stop.abort();
     pc.onconnectionstatechange = null;
     pc.close();
