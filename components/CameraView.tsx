@@ -142,11 +142,11 @@ function PictureTile({ entity, name, on }: { entity: string; name: string; on: b
 }
 
 /** The cameras, side by side or stacked. Off while one is shown large, so the TV plays one video. */
-export function CameraRow({ cameras, stacked, on }: { cameras: { entity: string; name: string; still?: boolean }[]; stacked?: boolean; on: boolean }) {
+export function CameraRow({ cameras, stacked, square, on }: { cameras: { entity: string; name: string; still?: boolean }[]; stacked?: boolean; /** two by two */ square?: boolean; on: boolean }) {
   if (!cameras.length) return null;
   const shown = cameras.slice(0, 4);
   return (
-    <section className="cam-row" style={stacked ? undefined : { gridTemplateColumns: `repeat(${Math.max(3, shown.length)}, minmax(0, 1fr))` }}>
+    <section className="cam-row" style={stacked ? undefined : { gridTemplateColumns: `repeat(${square ? 2 : Math.max(3, shown.length)}, minmax(0, 1fr))` }}>
       {shown.map((c) => {
         const Tile = c.still ? PictureTile : CameraTile;
         return <Tile key={c.entity} entity={c.entity} name={c.name} on={on} />;

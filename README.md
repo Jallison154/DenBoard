@@ -85,10 +85,11 @@ same volume, it imports your calendars, location, and HA entities from it. Edit 
 any time (see `config/denboard.example.json`): every screen reloads itself within ~10s.
 
 - **calendars**: any ICS URL (Google "Secret address in iCal format", iCloud, Outlook).
-- **homeAssistant.people**: `person.*` or `device_tracker.*`.
+- **homeAssistant.people**: `person.*` or `device_tracker.*`. An electric car also shows its charge: a Tesla's is found by
+  itself, or set `battery` to its battery sensor.
 - **homeAssistant.tiles**: `kind` is `lock | door | garage | window | climate | sensor | light | switch`.
   `alertAfterMinutes` sets how long a lock/door/garage can stay open before it reaches the alert bar.
-- **mediaPlayers**: `"auto"` shows up to three playing `media_player.*` (add Apple TVs with Home Assistant's Apple TV integration); hide some with `hideMediaPlayers`.
+- **mediaPlayers**: `"auto"` shows the playing `media_player.*` (add Apple TVs with Home Assistant's Apple TV integration); hide some with `hideMediaPlayers`.
 
 Health check: `GET /api/health`.
 

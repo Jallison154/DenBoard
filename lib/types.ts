@@ -87,7 +87,8 @@ export type HaEntity = {
 export type HouseTileKind = "lock" | "door" | "garage" | "window" | "climate" | "sensor" | "light" | "switch";
 
 export type HouseConfigPublic = {
-  people: { entity: string; name: string; picture?: string; vehicle: boolean }[];
+  /** battery, charging: sensors for an electric car, or "" */
+  people: { entity: string; name: string; picture?: string; vehicle: boolean; battery: string; charging: string }[];
   tiles: {
     entity: string;
     name: string;
@@ -196,7 +197,7 @@ export type AdminConfig = {
   homeAssistant: {
     url: string;
     guestModeEntity: string;
-    people: { entity: string; name: string; vehicle: boolean }[];
+    people: { entity: string; name: string; vehicle: boolean; battery: string }[];
     tiles: { entity: string; name: string; kind: HouseTileKind; alertAfterMinutes: number; guestVisible: boolean }[];
     hideMediaPlayers: string[];
     cameras: { entity: string; name: string; trigger: string; ring: string; still: boolean; guestVisible: boolean }[];

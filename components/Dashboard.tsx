@@ -120,14 +120,18 @@ type ViewProps = { state: Snapshot; now: DateTime; minuteNow: DateTime; /** play
 
 /* ───────────── Portrait 1080×1920 — the den's 43" vertical TV ───────────── */
 
-/** Always up, unless the radar service has gone quiet and the picture would be misleading. */
-function LiveRadar({ state, now, width, height }: { state: Snapshot; now: DateTime; width: number; height: number }) {
+function radarFresh(state: Snapshot, now: DateTime) {
   const newest = state.radar?.frames.at(-1);
+  return !!newest && now.toMillis() - newest.time <= 60 * 60_000;
+}
+
+/** Always up, unless the radar service has gone quiet and the picture would be misleading. */
+function LiveRadar({ state, now, width, height, shrink }: { state: Snapshot; now: DateTime; width: number; height: number; shrink?: number }) {
   const { lat, lon, timezone, radarZoom } = state.config;
-  const fresh = !!state.radar && !!newest && now.toMillis() - newest.time <= 60 * 60_000;
+  const fresh = radarFresh(state, now);
   return (
     <Reveal show={fresh}>
-      {fresh && <Radar radar={state.radar!} lat={lat} lon={lon} tz={timezone} width={width} height={height} zoom={radarZoom} quiet={!!state.weather && !state.weather.precipSoon} />}
+      {fresh && <Radar radar={state.radar!} lat={lat} lon={lon} tz={timezone} width={width} height={height} zoom={radarZoom} shrink={shrink} quiet={!!state.weather && !state.weather.precipSoon} />}
     </Reveal>
   );
 }
@@ -150,25 +154,33 @@ function CalendarSection({ state, events, now, gap }: { state: Snapshot; events:
 
 function HouseFooter({ state, avatar }: { state: Snapshot; avatar: number }) {
   if (!state.ha.configured) return null;
-  const playing = nowPlaying(state);
   return (
-    <>
-      <div className="house">
-        <People state={state} size={avatar} />
-        <div className="house-right">
-          <HouseSummary state={state} guest={false} />
-        </div>
+    <div className="house">
+      <People state={state} size={avatar} />
+      <div className="house-right">
+        <HouseSummary state={state} guest={false} />
       </div>
-      <NowPlaying players={playing} />
-    </>
+    </div>
+  );
+}
+
+/** What's playing and anything needing attention. Its size never changes, so nothing around it moves. */
+function Zones({ state, now, players, alerts }: { state: Snapshot; now: DateTime; players: number; alerts: number }) {
+  return (
+    <div className="zones">
+      {state.ha.configured && <NowPlaying players={nowPlaying(state)} rows={players} />}
+      <AttentionBar items={attentionItems(state, now, false)} rows={alerts} />
+    </div>
   );
 }
 
 function Portrait({ state, now, minuteNow, tiles }: ViewProps) {
   const c = state.config;
   const events = state.calendar?.events ?? [];
-  const attention = attentionItems(state, minuteNow, false);
   const gap = useRef<HTMLDivElement>(null);
+  const cameras = c.house.cameras;
+  // Four across leaves each one small, so they pair up and share their space with the radar
+  const beside = cameras.length >= 4 && radarFresh(state, minuteNow);
 
   return (
     <div className="layout portrait">
@@ -177,7 +189,7 @@ function Portrait({ state, now, minuteNow, tiles }: ViewProps) {
         <WeatherNow weather={state.weather} animate={c.weatherMotion} size={80} />
       </header>
 
-      <AttentionBar items={attention} />
+      <Zones state={state} now={minuteNow} players={2} alerts={2} />
 
       <section className="sec">
         <h2 className="label">Today</h2>
@@ -191,14 +203,17 @@ function Portrait({ state, now, minuteNow, tiles }: ViewProps) {
         <WeekForecast weather={state.weather} days={6} animate={c.weatherMotion} />
       </section>
 
-      <LiveRadar state={state} now={minuteNow} width={972} height={230} />
+      {!beside && <LiveRadar state={state} now={minuteNow} width={972} height={230} />}
 
       <CalendarSection state={state} events={events} now={minuteNow} gap={gap} />
 
       <footer className="sec foot">
         <HouseFooter state={state} avatar={40} />
         {state.fun && <FunCard items={state.fun.items} rotateSeconds={c.funRotateSeconds} scale={0.7} />}
-        <CameraRow cameras={state.config.house.cameras} on={tiles} />
+        <div className={beside ? "cams-radar" : undefined}>
+          <CameraRow cameras={cameras} square={beside} on={tiles} />
+          {beside && <LiveRadar state={state} now={minuteNow} width={336} height={330} shrink={336 / 972} />}
+        </div>
       </footer>
     </div>
   );
@@ -209,14 +224,16 @@ function Portrait({ state, now, minuteNow, tiles }: ViewProps) {
 function Landscape({ state, now, minuteNow, tiles }: ViewProps) {
   const c = state.config;
   const events = state.calendar?.events ?? [];
-  const attention = attentionItems(state, minuteNow, false);
 
   const cameras = state.config.house.cameras;
 
   return (
     <div className={`layout landscape ${cameras.length ? "with-cams" : ""}`}>
       <div className="l-left">
-        <Clock now={now} h24={c.clock24h} size={cameras.length ? 112 : 126} />
+        <div className="l-top">
+          <Clock now={now} h24={c.clock24h} size={cameras.length ? 112 : 126} />
+          <Zones state={state} now={minuteNow} players={1} alerts={2} />
+        </div>
         <WeatherNow weather={state.weather} animate={c.weatherMotion} size={64} />
         <section className="sec">
           <WeekForecast weather={state.weather} days={cameras.length ? 4 : 5} animate={c.weatherMotion} />
@@ -233,7 +250,6 @@ function Landscape({ state, now, minuteNow, tiles }: ViewProps) {
         )}
       </div>
       <div className="l-right">
-        <AttentionBar items={attention} />
         <CalendarSection state={state} events={events} now={minuteNow} />
         <footer className="sec foot">
           <HouseFooter state={state} avatar={36} />
@@ -242,7 +258,7 @@ function Landscape({ state, now, minuteNow, tiles }: ViewProps) {
       {cameras.length > 0 && (
         <div className="l-cams">
           <CameraRow cameras={cameras} stacked on={tiles} />
-          {cameras.length < 4 && <LiveRadar state={state} now={minuteNow} width={380} height={214} />}
+          {cameras.length < 4 && <LiveRadar state={state} now={minuteNow} width={410} height={231} />}
         </div>
       )}
     </div>
@@ -271,7 +287,7 @@ function Hotel({ state, now, minuteNow, guest }: Omit<ViewProps, "tiles"> & { gu
         {guest && <div className="h-welcome">{c.guestWelcome}</div>}
       </div>
       {guest && <WifiCard wifi={c.guestWifi} />}
-      <AttentionBar items={attentionItems(state, minuteNow, guest)} />
+      <AttentionBar items={attentionItems(state, minuteNow, guest)} rows={2} />
       <div className="gap" />
       <div className="h-main">
         <Clock now={now} h24={c.clock24h} size={260} plain />
@@ -313,19 +329,16 @@ function whenNext(e: CalEvent, now: DateTime, tz: string, h24: boolean) {
 function Nest({ state, now, minuteNow }: ViewProps) {
   const c = state.config;
   const events = state.calendar?.events ?? [];
-  const attention = attentionItems(state, minuteNow, false);
   return (
     <div className="layout nest">
       <div className="n-left">
         <Clock now={now} h24={c.clock24h} size={128} />
+        <Zones state={state} now={minuteNow} players={1} alerts={2} />
         <WeatherNow weather={state.weather} animate={c.weatherMotion} size={64} />
       </div>
       <div className="n-right">
         <h2 className="label">Today</h2>
         <TodayList events={events} now={minuteNow} tz={c.timezone} h24={c.clock24h} maxRows={4} scale={0.62} />
-      </div>
-      <div className="n-attn">
-        <AttentionBar items={attention.slice(0, 2)} />
       </div>
     </div>
   );

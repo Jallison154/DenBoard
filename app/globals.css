@@ -737,17 +737,55 @@ body.leaving {
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
-/* ───── Attention ───── */
-.attention {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
+/* ───── What's playing and alerts: room kept for them, showing or not ───── */
+.zones {
+  display: grid;
+  gap: 12px 40px;
 }
-.attention-item {
-  display: inline-flex;
+.zone {
+  --row: 44px;
+  min-width: 0;
+  height: calc(var(--rows) * var(--row) + (var(--rows) - 1) * 12px);
+}
+.zone-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: var(--row);
+  gap: 12px;
+}
+.zone-more {
+  flex: none;
+  font-size: 15px;
+  color: var(--muted);
+}
+.attention-row,
+.np-row {
+  display: flex;
   align-items: center;
   gap: 14px;
-  padding: 10px 18px;
+  min-width: 0;
+}
+.attention-text,
+.attention-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.attention-text {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.attention-sub {
+  flex: 0 100 auto; /* the time gives way before the alert itself does */
+  min-width: 0;
+}
+.attention-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  height: 42px;
+  padding: 0 18px;
+  white-space: nowrap;
   border-radius: 999px;
   font-size: 20px;
   font-weight: 600;
@@ -778,7 +816,22 @@ body.leaving {
   align-items: center;
   justify-content: space-between;
   gap: 32px;
-  flex-wrap: wrap;
+}
+/* Naming open doors may take a second line, but never more height than the people beside it */
+.house .house-summary {
+  font-size: 16px;
+  line-height: 18px;
+  white-space: normal;
+  text-align: right;
+}
+.house .house-summary > svg {
+  flex: none;
+}
+.house .house-summary > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .people {
   display: flex;
@@ -816,14 +869,33 @@ body.leaving {
   font-weight: 500;
 }
 .person-where {
+  display: flex;
+  align-items: center;
   font-size: 13px;
   color: var(--muted);
   white-space: nowrap;
+}
+.batt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  color: var(--text);
+}
+.batt svg {
+  width: 24px;
+}
+.batt.charging {
+  color: var(--good);
+}
+.batt.low {
+  color: var(--warn);
 }
 .person.lost {
   opacity: 0.4;
 }
 .house-right {
+  flex: 1 1 0;
   min-width: 0;
   margin-left: auto;
   display: flex;
@@ -849,10 +921,6 @@ body.leaving {
   gap: 16px;
   min-width: 0;
   animation: fade-in 0.8s ease;
-}
-.np-row {
-  display: grid;
-  gap: 24px;
 }
 .np.paused {
   opacity: 0.6;
@@ -944,10 +1012,28 @@ body.leaving {
   justify-content: space-between;
   align-items: flex-start;
 }
+.portrait .zones {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* Under the weather, so it lines up with the right edge */
+.portrait .attention-row {
+  justify-content: flex-end;
+}
 .foot {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+/* Four cameras, two by two, with the radar beside them */
+.cams-radar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 336px;
+  gap: 24px;
+  align-items: center;
+}
+.cams-radar .cam-row {
+  gap: 12px;
 }
 
 /* ═════ Landscape 1920×1080 ═════ */
@@ -958,19 +1044,19 @@ body.leaving {
   column-gap: 64px;
 }
 .landscape.with-cams {
-  grid-template-columns: 340px minmax(0, 1fr) 380px;
+  grid-template-columns: 340px minmax(0, 1fr) 410px;
   column-gap: 38px;
 }
 .l-cams {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 24px;
+  gap: 16px;
   min-height: 0;
 }
 .landscape .cam-row {
   align-content: center;
-  gap: 24px;
+  gap: 16px;
 }
 .l-left,
 .l-right {
@@ -993,6 +1079,16 @@ body.leaving {
 .landscape .label {
   margin-bottom: 10px;
 }
+.l-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.landscape .attention-item,
+.nest .attention-item {
+  font-size: 17px;
+  padding: 0 15px;
+}
 .l-left .weather-now {
   align-items: flex-start;
 }
@@ -1002,9 +1098,8 @@ body.leaving {
   padding: 40px 51px;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: minmax(0, 1fr);
   column-gap: 56px;
-  row-gap: 20px;
 }
 .n-left {
   display: flex;
@@ -1013,13 +1108,6 @@ body.leaving {
 }
 .n-left .weather-now {
   align-items: flex-start;
-}
-.n-attn {
-  grid-column: 1 / -1;
-}
-.nest .attention-item {
-  font-size: 22px;
-  padding: 10px 18px;
 }
 .nest .label {
   font-size: 16px;

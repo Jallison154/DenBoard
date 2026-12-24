@@ -1,3 +1,4 @@
+import { chargingFor, guessBattery } from "../vehicle";
 import fs from "fs";
 import path from "path";
 import { wifiCode } from "./wifi";
@@ -41,8 +42,8 @@ export type DenBoardConfig = {
   homeAssistant: {
     url: string;
     guestModeEntity: string;
-    /** vehicle: assumed for anything that isn't a person.* entity */
-    people: { entity: string; name: string; picture?: string; vehicle?: boolean }[];
+    /** vehicle: assumed for anything that isn't a person.* entity. battery: found by name when left out; "" for none */
+    people: { entity: string; name: string; picture?: string; vehicle?: boolean; battery?: string }[];
     tiles: {
       entity: string;
       name: string;
@@ -94,6 +95,7 @@ export const DEFAULT_ALERT_STATES: Record<HouseTileKind, string[]> = {
   switch: []
 };
 
+export const batteryOf = (p: { entity: string; vehicle?: boolean; battery?: string }) => (isVehicle(p) ? p.battery ?? guessBattery(p.entity) : "");
 export const isVehicle = (p: { entity: string; vehicle?: boolean }) => p.vehicle ?? !p.entity.startsWith("person.");
 
 function num(v: string | undefined, fallback: number) {
@@ -260,7 +262,7 @@ export function configMtime(): number {
 export function toPublicConfig(c: DenBoardConfig): DisplayConfigPublic {
   const ha = c.homeAssistant;
   const house: HouseConfigPublic = {
-    people: ha.people.map((p) => ({ ...p, vehicle: isVehicle(p) })),
+    people: ha.people.map((p) => ({ ...p, vehicle: isVehicle(p), battery: batteryOf(p), charging: chargingFor(batteryOf(p)) })),
     tiles: ha.tiles.map((t) => ({
       entity: t.entity,
       name: t.name,

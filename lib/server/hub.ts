@@ -153,7 +153,7 @@ class Hub {
     this.snapshot.config = toPublicConfig(config);
     const house = this.snapshot.config.house;
     this.watched = new Set([
-      ...house.people.map((p) => p.entity),
+      ...house.people.flatMap((p) => [p.entity, p.battery, p.charging]).filter(Boolean),
       ...house.tiles.map((t) => t.entity),
       ...(Array.isArray(house.mediaPlayers) ? house.mediaPlayers : []),
       house.guestModeEntity

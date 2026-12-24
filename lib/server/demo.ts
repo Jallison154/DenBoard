@@ -76,6 +76,8 @@ export function demoEntities(): HaEntity[] {
     e("person.jamie", "home", "Jamie", 95),
     e("device_tracker.truck", "not_home", "Truck", 40),
     e("device_tracker.car", "home", "Car", 300),
+    e("sensor.car_battery_level", "68", "Car Battery", 30, { unit_of_measurement: "%", device_class: "battery" }),
+    e("sensor.car_charging", "charging", "Car Charging", 30),
     e("lock.front_door", "unlocked", "Front Door", 24),
     e("lock.side_door", "locked", "Side Door", 400),
     e("cover.garage_door", "closed", "Garage Door", 70),
@@ -99,6 +101,7 @@ export function demoEntities(): HaEntity[] {
     e("camera.front_yard", "idle", "Front Yard", 1000),
     e("camera.driveway", "idle", "Driveway", 1000),
     e("camera.backyard", "idle", "Backyard", 1000),
+    e("camera.side_gate", "idle", "Side Gate", 1000),
     e("input_boolean.denboard_guest_mode", "off", "Guest mode", 1000)
   ];
 }
@@ -110,12 +113,12 @@ export function demoHouseConfig(config: DenBoardConfig): DenBoardConfig {
     wifi: config.wifi.name ? config.wifi : { show: true, name: "Sample Guest", password: "sample-only", open: false },
     homeAssistant: {
       ...config.homeAssistant,
-      cameras: config.homeAssistant.cameras.length ? config.homeAssistant.cameras : [{ entity: "camera.front_yard", name: "Front Yard" }, { entity: "camera.driveway", name: "Driveway" }, { entity: "camera.backyard", name: "Backyard" }],
+      cameras: config.homeAssistant.cameras.length ? config.homeAssistant.cameras : [{ entity: "camera.front_yard", name: "Front Yard" }, { entity: "camera.driveway", name: "Driveway" }, { entity: "camera.backyard", name: "Backyard" }, { entity: "camera.side_gate", name: "Side Gate" }],
       people: [
         { entity: "person.alex", name: "Alex" },
         { entity: "person.jamie", name: "Jamie" },
         { entity: "device_tracker.truck", name: "Truck" },
-        { entity: "device_tracker.car", name: "Car" }
+        { entity: "device_tracker.car", name: "Car", battery: "sensor.car_battery_level" }
       ],
       tiles: [
         { entity: "lock.front_door", name: "Front Door", kind: "lock" },

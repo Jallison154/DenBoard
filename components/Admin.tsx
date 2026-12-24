@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { leavePage } from "./Fade";
 import { HOLIDAYS } from "@/lib/holidays";
+import { guessBattery } from "@/lib/vehicle";
 import { RADAR_ZOOM, radarMiles } from "@/lib/radar";
 import type { AdminConfig, AdminState, HouseTileKind, ScreenInfo, ScreenSetup } from "@/lib/types";
 
@@ -449,17 +450,20 @@ function Settings({ state, refresh }: { state: AdminState; refresh: () => Promis
       </Group>
       <Group title="People and vehicles">
         {c.homeAssistant.people.map((p, i) => (
-          <div className="a-row a-item" key={i}>
-            <Entity required value={p.entity} set={(v) => ha({ people: at(c.homeAssistant.people, i, { entity: v, name: p.name || knownName(v) || "", vehicle: !!v && !v.startsWith("person.") }) })} />
-            <input className="grow" aria-label="Name" placeholder="Name" required value={p.name} onChange={(e) => ha({ people: at(c.homeAssistant.people, i, { name: e.target.value }) })} />
-            <label className="a-check">
-              <input type="checkbox" checked={p.vehicle} onChange={(e) => ha({ people: at(c.homeAssistant.people, i, { vehicle: e.target.checked }) })} />
-              Vehicle
-            </label>
-            <Remove what={p.name || "person"} onClick={() => ha({ people: without(c.homeAssistant.people, i) })} />
+          <div className="a-item" key={i}>
+            <div className="a-row">
+              <Entity required value={p.entity} set={(v) => ha({ people: at(c.homeAssistant.people, i, { entity: v, name: p.name || knownName(v) || "", vehicle: !!v && !v.startsWith("person."), battery: knownName(guessBattery(v)) ? guessBattery(v) : "" }) })} />
+              <input className="grow" aria-label="Name" placeholder="Name" required value={p.name} onChange={(e) => ha({ people: at(c.homeAssistant.people, i, { name: e.target.value }) })} />
+              <label className="a-check">
+                <input type="checkbox" checked={p.vehicle} onChange={(e) => ha({ people: at(c.homeAssistant.people, i, { vehicle: e.target.checked }) })} />
+                Vehicle
+              </label>
+              <Remove what={p.name || "person"} onClick={() => ha({ people: without(c.homeAssistant.people, i) })} />
+            </div>
+            {p.vehicle && <Entity value={p.battery} set={(v) => ha({ people: at(c.homeAssistant.people, i, { battery: v }) })} placeholder="Battery sensor, if it's electric" label="Battery sensor" />}
           </div>
         ))}
-        <Add label="Add a person or vehicle" onClick={() => ha({ people: [...c.homeAssistant.people, { entity: "", name: "", vehicle: false }] })} />
+        <Add label="Add a person or vehicle" onClick={() => ha({ people: [...c.homeAssistant.people, { entity: "", name: "", vehicle: false, battery: "" }] })} />
       </Group>
       <Group title="Doors, locks and sensors">
         {c.homeAssistant.tiles.map((t, i) => (
@@ -741,8 +745,8 @@ function Words({ value, set }: { value: string[]; set: (v: string[]) => void }) 
   );
 }
 
-function Entity({ value, set, required, list = "entities", placeholder = "Search devices" }: { value: string; set: (v: string) => void; required?: boolean; list?: string; placeholder?: string }) {
-  return <input className="grow" aria-label="Home Assistant entity" list={list} placeholder={placeholder} autoComplete="off" spellCheck={false} autoCapitalize="none" required={required} value={value} onChange={(e) => set(e.target.value.trim())} />;
+function Entity({ value, set, required, list = "entities", placeholder = "Search devices", label = "Home Assistant entity" }: { value: string; set: (v: string) => void; required?: boolean; list?: string; placeholder?: string; label?: string }) {
+  return <input className="grow" aria-label={label} list={list} placeholder={placeholder} autoComplete="off" spellCheck={false} autoCapitalize="none" required={required} value={value} onChange={(e) => set(e.target.value.trim())} />;
 }
 
 function Add({ label, onClick }: { label: string; onClick: () => void }) {

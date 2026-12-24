@@ -3,7 +3,7 @@ import fs from "fs";
 import { DateTime } from "luxon";
 import type { AdminConfig, HouseTileKind } from "../types";
 import { HOLIDAYS } from "../holidays";
-import { CONFIG_PATH, DEFAULT_ALERT_STATES, loadConfig, type DenBoardConfig, isVehicle } from "./config";
+import { CONFIG_PATH, DEFAULT_ALERT_STATES, loadConfig, type DenBoardConfig, batteryOf, isVehicle } from "./config";
 
 /** What the settings page may see: everything except calendar links and the Wi-Fi password, which are private. */
 export function toAdminConfig(c: DenBoardConfig): AdminConfig {
@@ -22,7 +22,7 @@ export function toAdminConfig(c: DenBoardConfig): AdminConfig {
     homeAssistant: {
       url: c.homeAssistant.url,
       guestModeEntity: c.homeAssistant.guestModeEntity,
-      people: c.homeAssistant.people.map((p) => ({ entity: p.entity, name: p.name, vehicle: isVehicle(p) })),
+      people: c.homeAssistant.people.map((p) => ({ entity: p.entity, name: p.name, vehicle: isVehicle(p), battery: batteryOf(p) })),
       tiles: c.homeAssistant.tiles.map((t) => ({
         entity: t.entity,
         name: t.name,
@@ -124,7 +124,7 @@ export function mergeAdminConfig(input: AdminConfig, current: DenBoardConfig): D
       people: list(ha.people).map((p) => {
         const id = entity(p.entity, "A person's device");
         // Keep anything only the file can set, like a custom picture
-        return { ...old.people.find((x) => x.entity === id), entity: id, name: text(p.name, `The name for ${id}`), vehicle: isVehicle({ entity: id, vehicle: typeof p.vehicle === "boolean" ? p.vehicle : undefined }) };
+        return { ...old.people.find((x) => x.entity === id), entity: id, name: text(p.name, `The name for ${id}`), vehicle: isVehicle({ entity: id, vehicle: typeof p.vehicle === "boolean" ? p.vehicle : undefined }), battery: p.battery ? entity(p.battery, `The battery sensor for ${id}`) : "" };
       }),
       tiles: list(ha.tiles).map((t) => {
         const id = entity(t.entity, "A door or lock");

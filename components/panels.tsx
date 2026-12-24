@@ -118,8 +118,8 @@ function project(lat: number, lon: number, z: number) {
 /** Only borders and names on a clear background, so the photo shows through */
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/Reference";
 
-export function Radar({ radar, lat, lon, tz, width, height, quiet, zoom }: { radar: RadarSlice; lat: number; lon: number; tz: string; width: number; height: number; quiet: boolean; zoom: number }) {
-  const { z, scale } = radarView(zoom);
+export function Radar({ radar, lat, lon, tz, width, height, quiet, zoom, shrink = 1 }: { radar: RadarSlice; lat: number; lon: number; tz: string; width: number; height: number; quiet: boolean; zoom: number; shrink?: number }) {
+  const { z, scale } = radarView(zoom, shrink);
   const [frame, setFrame] = useState(radar.frames.length - 1);
   useEffect(() => {
     let i = 0;
@@ -331,23 +331,44 @@ export function attentionItems(state: Snapshot, now: DateTime, guest: boolean): 
   return out;
 }
 
-export function AttentionBar({ items }: { items: Attention[] }) {
+/** Alerts in a space that is always there, so one arriving never pushes anything. The most serious come first. */
+export function AttentionBar({ items, rows = 1 }: { items: Attention[]; rows?: number }) {
+  const sorted = [...items].sort((a, b) => Number(b.tone === "danger") - Number(a.tone === "danger"));
+  const shown = sorted.slice(0, rows);
+  const more = sorted.length - shown.length;
   return (
-    <Reveal show={items.length > 0}>
-      <Swap className="attention" k={items.map((a) => `${a.id} ${a.tone} ${a.text}`).join("|") || "none"}>
-        {items.map((a) => (
-          <div key={a.id} className={`attention-item ${a.tone}`}>
-            <Icon name={a.icon} size={23} stroke={2} />
-            <span>{a.text}</span>
-            {a.sub && (
-              <Swap as="span" className="attention-sub" k={a.sub}>
-                {a.sub}
-              </Swap>
-            )}
+    <div className="zone" style={{ ["--rows" as string]: rows }}>
+      <Swap className="zone-rows attention" k={[...shown.map((a) => `${a.id} ${a.tone} ${a.text}`), more || ""].join("|").replace(/^\|*$/, "")}>
+        {shown.map((a, i) => (
+          <div key={a.id} className="attention-row">
+            <div className={`attention-item ${a.tone}`}>
+              <Icon name={a.icon} size={21} stroke={2} />
+              <span className="attention-text">{a.text}</span>
+              {a.sub && (
+                <Swap as="span" className="attention-sub" k={a.sub}>
+                  {a.sub}
+                </Swap>
+              )}
+            </div>
+            {more > 0 && i === shown.length - 1 && <span className="zone-more">+{more} more</span>}
           </div>
         ))}
       </Swap>
-    </Reveal>
+    </div>
+  );
+}
+
+/** A car's charge: green while it fills, amber when it needs plugging in. */
+function Battery({ level, charging }: { level: number; charging: boolean }) {
+  return (
+    <span className={`batt ${charging ? "charging" : level <= 20 ? "low" : ""}`}>
+      <svg viewBox="0 0 26 13" aria-hidden>
+        <rect x="0.75" y="0.75" width="21.5" height="11.5" rx="3" fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.6" />
+        <rect x="24" y="4" width="2" height="5" rx="1" fill="currentColor" opacity="0.6" />
+        <rect x="2.75" y="2.75" width={Math.max(1.5, (17.5 * Math.min(100, level)) / 100)} height="7.5" rx="1.5" fill="currentColor" />
+      </svg>
+      {Math.round(level)}%{charging && " charging"}
+    </span>
   );
 }
 
@@ -367,6 +388,8 @@ export function People({ state, size = 56 }: { state: Snapshot; size?: number })
       {people.map((p) => {
         const e = state.ha.entities[p.entity];
         const where = whereabouts(e?.state);
+        const level = parseFloat((p.battery && state.ha.entities[p.battery]?.state) || "");
+        const charging = ["charging", "starting"].includes((state.ha.entities[p.charging]?.state ?? "").toLowerCase());
         const pic = e?.attrs.entity_picture ? `${basePath}/api/ha/image?entity=${p.entity}` : p.picture;
         return (
           <div key={p.entity} className={`person ${where === "Home" ? "home" : ""} ${where === "Unknown" ? "lost" : ""}`}>
@@ -375,9 +398,12 @@ export function People({ state, size = 56 }: { state: Snapshot; size?: number })
             </div>
             <div>
               <div className="person-name">{p.name}</div>
-              <Swap className="person-where" k={where}>
-                {where}
-              </Swap>
+              <div className="person-where">
+                <Swap as="span" k={where}>
+                  {where}
+                </Swap>
+                {level >= 0 && <Battery level={level} charging={charging} />}
+              </div>
             </div>
           </div>
         );
@@ -504,16 +530,21 @@ function Player({ p }: { p: HaEntity }) {
   );
 }
 
-export function NowPlaying({ players }: { players: HaEntity[] }) {
-  const shown = players.slice(0, 3);
+/** What's on, in a space that is always there, so starting a show never pushes anything. */
+export function NowPlaying({ players, rows = 2 }: { players: HaEntity[]; rows?: number }) {
+  const shown = players.slice(0, rows);
+  const more = players.length - shown.length;
   return (
-    <Reveal show={shown.length > 0}>
-      <Swap className="np-row" k={shown.map((p) => p.id).join("|") || "none"} style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}>
-        {shown.map((p) => (
-          <Player key={p.id} p={p} />
+    <div className="zone" style={{ ["--rows" as string]: rows }}>
+      <Swap className="zone-rows" k={[...shown.map((p) => p.id), more || ""].join("|").replace(/^\|*$/, "")}>
+        {shown.map((p, i) => (
+          <div key={p.id} className="np-row">
+            <Player p={p} />
+            {more > 0 && i === shown.length - 1 && <span className="zone-more">+{more} more</span>}
+          </div>
         ))}
       </Swap>
-    </Reveal>
+    </div>
   );
 }
 
